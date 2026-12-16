@@ -1,4 +1,4 @@
-package carcassonne.util;
+package carcassonne.view.image;
 
 import static carcassonne.settings.GameSettings.TILE_RESOLUTION;
 
@@ -6,6 +6,7 @@ import java.awt.Image;
 import java.awt.image.BufferedImage;
 
 import carcassonne.model.tile.Tile;
+import carcassonne.util.MultiResolutionTileImage;
 import carcassonne.settings.GameSettings;
 import carcassonne.view.PaintShop;
 

@@ -30,6 +30,7 @@ import carcassonne.view.PaintShop;
 import carcassonne.view.main.MainView;
 import carcassonne.view.util.GameMessage;
 import carcassonne.view.util.RoundedPanel;
+import carcassonne.view.util.SwingColors;
 import carcassonne.view.util.ThreadingUtil;
 
 /**
@@ -84,7 +85,7 @@ public class PlayerEstheticsView extends JDialog implements ChangeListener, Acti
             pack(); // adapt UI size to content
             setLocationRelativeTo(null); // place UI in the center of the screen
         }
-        colorChooser.setColor(settings.getPlayerColor(playerNumber));
+        colorChooser.setColor(SwingColors.of(settings.getPlayerColor(playerNumber)));
         nameTextField.setText(settings.getPlayerName(playerNumber));
         previewName.setText(settings.getPlayerName(playerNumber));
         setVisible(true);
@@ -96,9 +97,9 @@ public class PlayerEstheticsView extends JDialog implements ChangeListener, Acti
             ThreadingUtil.runAndCallback(() -> PaintShop.getColoredMeeple(terrain, colorChooser.getColor(), MEEPLE_PREVIEW_SIZE),
                     it -> labelMap.get(terrain).setIcon(it)); // Update the preview labels.
         }
-        PlayerColor color = new PlayerColor(colorChooser.getColor());
-        previewCard.setBackground(color.lightColor());
-        previewName.setForeground(color.textColor());
+        PlayerColor color = SwingColors.toPlayerColor(colorChooser.getColor());
+        previewCard.setBackground(SwingColors.light(color));
+        previewName.setForeground(SwingColors.text(color));
     }
 
     @Override
@@ -108,7 +109,7 @@ public class PlayerEstheticsView extends JDialog implements ChangeListener, Acti
         } else {
             ThreadingUtil.runAndCallback(() -> {
                 settings.setPlayerName(nameTextField.getText(), playerNumber);
-                settings.setPlayerColor(colorChooser.getColor(), playerNumber);
+                settings.setPlayerColor(SwingColors.toPlayerColor(colorChooser.getColor()), playerNumber);
             }, () -> setVisible(false));
         }
     }
