@@ -16,3 +16,7 @@ target/
 *.log
 *.DS_Store
 
+
+# Swift Package Manager
+/.build/
+/.swiftpm/
