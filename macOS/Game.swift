@@ -36,6 +36,28 @@ struct Spot: Decodable, Hashable {
     let x, y: Int
     let position: String?
     let owner: Int?
+    let terrain: Terrain?
+}
+
+enum Terrain: String, Decodable, CaseIterable {
+    case castle = "CASTLE", road = "ROAD", fields = "FIELDS", monastery = "MONASTERY", other = "OTHER"
+
+    var role: String {
+        switch self {
+        case .castle: "Рыцарь"
+        case .road: "Разбойник"
+        case .fields: "Крестьянин"
+        case .monastery: "Монах"
+        case .other: "Мипл"
+        }
+    }
+
+    private static let icons = Dictionary(uniqueKeysWithValues: allCases.map { terrain in
+        let path = project.appending(path: "src/main/resources/meeple/meeple_\(terrain.rawValue.lowercased()).png")
+        return (terrain, NSImage(contentsOf: path))
+    })
+
+    var icon: NSImage? { Self.icons[self] ?? nil }
 }
 
 struct Game: Decodable {

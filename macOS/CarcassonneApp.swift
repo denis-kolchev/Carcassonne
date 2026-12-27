@@ -86,7 +86,7 @@ struct CarcassonneApp: App {
                 ProgressView("Ход выполняется…")
             } else if game.phase == "PLACING_MEEPLE" {
                 Text("Поставьте мипла").font(.title2.bold())
-                Text("Нажмите на кружок на тайле или пропустите этот шаг.")
+                Text("Выберите фигурку на тайле или пропустите этот шаг.")
                 Button("Без мипла") { session.send("skip") }.keyboardShortcut(.space, modifiers: [])
             } else {
                 Text("Положите тайл").font(.title2.bold())

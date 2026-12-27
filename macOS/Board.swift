@@ -1,26 +1,51 @@
 import SwiftUI
 
+struct BoardFit {
+    let size: CGFloat
+    let center: CGPoint
+
+    init(bounds: CGRect, frame: CGSize) {
+        center = CGPoint(x: bounds.midX, y: bounds.midY)
+        // Leave one cell for legal moves on every side, independent of tile rotation.
+        let width = max(1, frame.width - 32) / (bounds.width + 2)
+        let height = max(1, frame.height - 144) / (bounds.height + 2)
+        size = min(108, width, height)
+    }
+}
+
 struct Board: View {
     let game: Game
     @ObservedObject var session: Session
-    @State private var size = 108.0
+    @AppStorage("automaticBoardFit") private var automatic = false
+    @State private var manualSize: CGFloat = 108
     @State private var pan = CGSize.zero
     @GestureState private var drag = CGSize.zero
     @State private var hover: Spot?
 
-    private func point(_ x: Int, _ y: Int, in frame: CGSize) -> CGPoint {
-        CGPoint(x: frame.width/2 + CGFloat(x - game.gridWidth/2)*size + pan.width + drag.width,
-                y: frame.height/2 + CGFloat(y - game.gridHeight/2)*size + pan.height + drag.height)
+    private var tileBounds: CGRect {
+        game.tiles.reduce(CGRect.null) { bounds, tile in
+            guard let x = tile.x, let y = tile.y else { return bounds }
+            return bounds.union(CGRect(x: CGFloat(x) - 0.5, y: CGFloat(y) - 0.5, width: 1, height: 1))
+        }
     }
 
     var body: some View {
         GeometryReader { geo in
+            let origin = CGPoint(x: game.gridWidth / 2, y: game.gridHeight / 2)
+            let fit = BoardFit(bounds: tileBounds, frame: geo.size)
+            let size = automatic ? fit.size : manualSize
+            let center = automatic && !game.tiles.isEmpty ? fit.center : origin
+            let offset = automatic ? CGSize.zero : CGSize(width: pan.width + drag.width, height: pan.height + drag.height)
+            let point: (Int, Int) -> CGPoint = { x, y in
+                CGPoint(x: geo.size.width / 2 + (CGFloat(x) - center.x) * size + offset.width,
+                        y: geo.size.height / 2 + (CGFloat(y) - center.y) * size + offset.height)
+            }
             ZStack {
                 Color(red: 0.06, green: 0.19, blue: 0.17)
                 ForEach(game.tiles.indices, id: \.self) { index in
                     let tile = game.tiles[index]
                     tile.image.resizable().frame(width: size, height: size)
-                        .position(point(tile.x!, tile.y!, in: geo.size))
+                        .position(point(tile.x!, tile.y!))
                 }
                 ForEach(game.tilePlacements, id: \.self) { spot in
                     Button { session.send("tile \(spot.x) \(spot.y)") } label: {
@@ -36,39 +61,55 @@ struct Board: View {
                     }.buttonStyle(.plain).foregroundStyle(.mint)
                         .onHover { hover = $0 ? spot : nil }
                         .accessibilityLabel("Положить тайл \(spot.x), \(spot.y)")
-                        .position(point(spot.x, spot.y, in: geo.size))
+                        .position(point(spot.x, spot.y))
                 }
                 ForEach(game.meeples + game.meeplePlacements, id: \.self) { spot in
+                    let terrain = spot.terrain ?? .other
                     let direction = spot.position ?? "CENTER"
                     let dx = direction.contains("WEST") ? -1.0 : direction.contains("EAST") ? 1.0 : 0
                     let dy = direction.contains("NORTH") ? -1.0 : direction.contains("SOUTH") ? 1.0 : 0
                     Button { session.send("meeple " + direction) } label: {
-                        Image(systemName: spot.owner == nil ? "plus" : "person.fill")
-                            .font(.system(size: size*0.14, weight: .bold))
-                            .frame(width: size*0.27, height: size*0.27)
+                        Group {
+                            if let icon = terrain.icon {
+                                Image(nsImage: icon).renderingMode(.template).resizable().scaledToFit()
+                            } else {
+                                Image(systemName: "person.fill").resizable().scaledToFit()
+                            }
+                        }
                             .foregroundStyle(.white)
+                            .frame(width: size*0.19, height: size*0.19)
+                            .frame(width: size*0.30, height: size*0.30)
                             .background(game.players[spot.owner ?? game.activePlayer].tint, in: Circle())
-                            .overlay(Circle().stroke(.white, lineWidth: 2)).shadow(radius: 2)
+                            .overlay(Circle().stroke(.white, lineWidth: spot.owner == nil ? 2 : 0)).shadow(radius: 2)
                     }.buttonStyle(.plain).allowsHitTesting(spot.owner == nil)
-                        .accessibilityLabel(direction)
+                        .help(terrain.role)
+                        .accessibilityLabel("\(terrain.role), \(direction)")
                         .offset(x: dx*size/3, y: dy*size/3)
-                        .position(point(spot.x, spot.y, in: geo.size))
+                        .position(point(spot.x, spot.y))
                 }
             }
             .disabled(session.busy || game.over)
             .simultaneousGesture(DragGesture().updating($drag) { value, offset, _ in
-                offset = value.translation
+                if !automatic { offset = value.translation }
             }.onEnded { value in
+                guard !automatic else { return }
                 pan.width += value.translation.width
                 pan.height += value.translation.height
             })
             .clipped()
             .overlay(alignment: .bottomLeading) {
                 HStack {
-                    Button { pan = .zero; size = 108 } label: { Image(systemName: "scope") }.help("В центр")
-                    Image(systemName: "minus")
-                    Slider(value: $size, in: 40...190).frame(width: 120)
-                    Image(systemName: "plus")
+                    Toggle(isOn: $automatic) {
+                        Label("Авто", systemImage: "viewfinder")
+                    }
+                    .toggleStyle(.button)
+                    .help(automatic ? "Вернуть ручной масштаб и положение" : "Держать всё поле в центре окна")
+                    if !automatic {
+                        Button { pan = .zero; manualSize = 108 } label: { Image(systemName: "scope") }.help("В центр")
+                        Image(systemName: "minus")
+                        Slider(value: $manualSize, in: 40...190).frame(width: 120)
+                        Image(systemName: "plus")
+                    }
                 }.padding(10).background(.regularMaterial, in: Capsule()).padding()
             }
         }

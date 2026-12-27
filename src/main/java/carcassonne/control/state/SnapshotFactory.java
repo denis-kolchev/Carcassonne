@@ -58,7 +58,7 @@ final class SnapshotFactory {
             Tile tile = tileSelection.getSelected();
             GridSpot spot = tile.getGridSpot();
             meeplePlacements = tile.getMeeplePositions(activePlayer, settings).stream()
-                    .map(it -> new MeeplePlacement(spot.getX(), spot.getY(), it))
+                    .map(it -> new MeeplePlacement(spot.getX(), spot.getY(), it, tile.getTerrain(it)))
                     .toList();
         } else if (phase == GamePhase.GAME_OVER) {
             winners = round.getWinningPlayers().stream().map(Player::getNumber).toList();
@@ -72,7 +72,7 @@ final class SnapshotFactory {
                     tiles.add(new PlacedTile(x, y, tile.getType(), tile.getRotation()));
                     if (tile.hasMeeple()) {
                         Meeple meeple = tile.getMeeple();
-                        meeples.add(new PlacedMeeple(x, y, meeple.getPosition(), meeple.getOwner().getNumber()));
+                        meeples.add(new PlacedMeeple(x, y, meeple.getPosition(), meeple.getOwner().getNumber(), meeple.getType()));
                     }
                 }
             }

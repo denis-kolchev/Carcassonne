@@ -2,6 +2,24 @@ import XCTest
 @testable import Carcassonne
 
 final class SessionTests: XCTestCase {
+    func testBoardFit() {
+        let bounds = CGRect(x: 8.5, y: 3.5, width: 10, height: 5)
+        let narrow = BoardFit(bounds: bounds, frame: CGSize(width: 512, height: 900))
+        XCTAssertEqual(narrow.center, CGPoint(x: 13.5, y: 6))
+        XCTAssertEqual(narrow.size, 40)
+        let short = BoardFit(bounds: bounds, frame: CGSize(width: 1200, height: 354))
+        XCTAssertEqual(short.size, 30)
+        let start = BoardFit(bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                             frame: CGSize(width: 900, height: 700))
+        XCTAssertEqual(start.size, 108)
+    }
+
+    func testMeepleIcons() throws {
+        for terrain in Terrain.allCases {
+            XCTAssertNotNil(terrain.icon, terrain.rawValue)
+        }
+    }
+
     @MainActor
     func testLocalRound() async throws {
         let session = Session()

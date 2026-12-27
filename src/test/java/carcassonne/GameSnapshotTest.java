@@ -108,7 +108,8 @@ public class GameSnapshotTest extends CarcassonneTest {
         assertTrue(snapshot.tilePlacements().isEmpty());
         Tile placedTile = game.getGrid().getSpot(position.x(), position.y()).getTile();
         List<GridDirection> expectedPositions = placedTile.getMeeplePositions(game.getRound().getActivePlayer(), settings);
-        assertEquals(expectedPositions.stream().map(it -> new MeeplePlacement(position.x(), position.y(), it)).toList(), snapshot.meeplePlacements());
+        assertEquals(expectedPositions.stream().map(it -> new MeeplePlacement(position.x(), position.y(), it, placedTile.getTerrain(it))).toList(),
+                snapshot.meeplePlacements());
         assertFalse(snapshot.meeplePlacements().isEmpty(), "Every tile offers at least one meeple position on an almost empty grid.");
 
         MeeplePlacement meeple = snapshot.meeplePlacements().getFirst();
@@ -121,7 +122,7 @@ public class GameSnapshotTest extends CarcassonneTest {
         if (snapshot.meeples().isEmpty()) { // the pattern was completed right away and the meeple returned
             assertEquals(freeMeeples, snapshot.players().getFirst().freeMeeples());
         } else {
-            assertEquals(List.of(new PlacedMeeple(meeple.x(), meeple.y(), meeple.position(), 0)), snapshot.meeples());
+            assertEquals(List.of(new PlacedMeeple(meeple.x(), meeple.y(), meeple.position(), 0, meeple.terrain())), snapshot.meeples());
             assertEquals(freeMeeples - 1, snapshot.players().getFirst().freeMeeples());
         }
     }
