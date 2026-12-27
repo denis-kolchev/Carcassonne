@@ -1,5 +1,6 @@
 package carcassonne.control;
 
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.control.state.StateMachine;
 import carcassonne.model.ai.ArtificialIntelligence;
 import carcassonne.model.ai.RuleBasedAI;
@@ -18,7 +19,7 @@ public class MainController implements ControllerFacade {
     private static final String NOT_CONNECTED = "No user interface is connected to the game controller.";
     private final GameSettings settings;
     private final ControllerAdapter facade;
-    private StateMachine stateMachine;
+    private volatile StateMachine stateMachine; // read by getSnapshot() from user interface threads
     private GameUserInterface userInterface;
 
     /**
@@ -59,6 +60,16 @@ public class MainController implements ControllerFacade {
     @Override
     public GameSettings getSettings() {
         return settings;
+    }
+
+    /**
+     * Returns the current state of the game. May be called from any thread.
+     * @return the latest immutable snapshot, or {@link GameSnapshot#IDLE} if no user interface is connected yet.
+     */
+    @Override
+    public GameSnapshot getSnapshot() {
+        StateMachine machine = stateMachine;
+        return machine == null ? GameSnapshot.IDLE : machine.getSnapshot();
     }
 
     /**

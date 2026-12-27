@@ -1,7 +1,9 @@
 package carcassonne.model.tile;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.List;
 
 import carcassonne.model.Meeple;
 import carcassonne.model.Player;
@@ -177,6 +179,22 @@ public class Tile {
             }
         }
         return placeable;
+    }
+
+    /**
+     * Determines all positions on this tile where a specific player can place a meeple. A position must have a meeple
+     * spot, meeples must be allowed on its terrain by the game settings, and the pattern there must allow the meeple.
+     * @param player is the player in question.
+     * @param settings are the game settings.
+     * @return the legal positions, which are empty if the tile is not placed or already has a meeple.
+     */
+    public List<GridDirection> getMeeplePositions(Player player, GameSettings settings) {
+        if (hasMeeple()) {
+            return List.of();
+        }
+        return Arrays.stream(GridDirection.values())
+                .filter(it -> hasMeepleSpot(it) && settings.getMeepleRule(getTerrain(it)) && allowsPlacingMeeple(it, player, settings))
+                .toList();
     }
 
     /**

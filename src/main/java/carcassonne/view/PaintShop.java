@@ -16,8 +16,8 @@ import carcassonne.model.terrain.TerrainType;
 import carcassonne.model.tile.Tile;
 import carcassonne.settings.GameSettings;
 import carcassonne.view.image.ConcurrentTileImageScaler;
-import carcassonne.util.MultiResolutionTileImage;
 import carcassonne.view.image.ImageLoadingUtil;
+import carcassonne.view.image.MultiResolutionTileImage;
 import carcassonne.view.util.SwingColors;
 
 /**

@@ -2,6 +2,7 @@ package carcassonne.control;
 
 import java.util.List;
 
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.model.Player;
 import carcassonne.model.Round;
 import carcassonne.model.grid.GridDirection;
@@ -137,8 +138,9 @@ public interface GameUserInterface {
      * Lets a human player choose where to place a meeple on the placed tile.
      * @param tile is the placed tile.
      * @param player is the active player.
+     * @param positions are the positions on the tile where the player can legally place a meeple.
      */
-    void showMeepleSelection(Tile tile, Player player);
+    void showMeepleSelection(Tile tile, Player player, List<GridDirection> positions);
 
     /**
      * Hides the meeple choice.
@@ -170,5 +172,16 @@ public interface GameUserInterface {
      */
     default void awaitPresentation() throws InterruptedException {
         // nothing to wait for by default
+    }
+
+    /**
+     * Informs the user interface about the new state of the game, which is also available through
+     * {@link ControllerFacade#getSnapshot()}. This suits user interfaces that render the whole state at once instead of
+     * reacting to the single calls above. The game logic calls this when it waits for a player or before a computer player
+     * moves, after the calls that describe the change. The default ignores it.
+     * @param snapshot is the new, immutable state of the game.
+     */
+    default void stateChanged(GameSnapshot snapshot) {
+        // the single calls above are enough by default
     }
 }

@@ -1,5 +1,6 @@
 package carcassonne.control;
 
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.model.grid.GridDirection;
 import carcassonne.model.terrain.RotationDirection;
 import carcassonne.settings.GameSettings;
@@ -50,6 +51,13 @@ public interface ControllerFacade {
      * @param direction is the direction to rotate in.
      */
     void requestTileRotation(RotationDirection direction);
+
+    /**
+     * Returns the current state of the game. Unlike the requests, this does not wait for the game logic and may be called
+     * from any thread.
+     * @return the latest immutable snapshot of the game.
+     */
+    GameSnapshot getSnapshot();
 
     /**
      * Getter for the global game settings.

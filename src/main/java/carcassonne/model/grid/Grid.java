@@ -161,6 +161,26 @@ public class Grid {
     }
 
     /**
+     * Determines all spots where a tile can be placed in its current rotation.
+     * @param tile is the tile to place.
+     * @return the spots, ordered by their x and then their y coordinate.
+     */
+    public List<GridSpot> getPlaceableSpots(Tile tile) {
+        checkParameters(tile);
+        List<GridSpot> placeableSpots = new ArrayList<>();
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                GridSpot spot = spots[x][y];
+                // checking the neighbors first is cheap and avoids searching for enclaves around isolated spots:
+                if (spot.isFree() && !getNeighbors(spot, false, GridDirection.directNeighbors()).isEmpty() && spot.isPlaceable(tile, allowEnclaves)) {
+                    placeableSpots.add(spot);
+                }
+            }
+        }
+        return placeableSpots;
+    }
+
+    /**
      * Safe getter for tiles.
      * @param x is the x coordinate
      * @param y is the y coordinate

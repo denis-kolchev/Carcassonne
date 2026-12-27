@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 import carcassonne.control.GameUserInterface;
 import carcassonne.control.MessageType;
+import carcassonne.control.snapshot.GamePhase;
 import carcassonne.model.Player;
 import carcassonne.model.ai.AbstractCarcassonneMove;
 import carcassonne.model.ai.ArtificialIntelligence;
@@ -62,6 +63,7 @@ public class StatePlacing extends AbstractGameState {
     public void selectTile(int index) {
         if (!round.getActivePlayer().isComputerControlled() && getTileSelection().select(index)) {
             userInterface.updateTileSelection(getTileSelection().getSelectedIndex());
+            publishSnapshot();
         }
     }
 
@@ -69,6 +71,7 @@ public class StatePlacing extends AbstractGameState {
     public void rotateTile(RotationDirection direction) {
         if (!round.getActivePlayer().isComputerControlled() && getTileSelection().rotate(direction)) {
             userInterface.updateTileSelection(getTileSelection().getSelectedIndex());
+            publishSnapshot();
         }
     }
 
@@ -107,6 +110,7 @@ public class StatePlacing extends AbstractGameState {
     private void placeTileWithAI(Player player) {
         long startTime = System.nanoTime();
         Optional<AbstractCarcassonneMove> bestMove = playerAI.calculateBestMoveFor(player.getHandOfTiles(), player, grid, tileStack);
+        publishSnapshot(); // the game waits for the user interface before the computer player moves
         waitForUI();
         waitForRemainingMoveDelay(startTime);
         userInterface.resetPlacementHighlights(player);
@@ -147,6 +151,11 @@ public class StatePlacing extends AbstractGameState {
             Thread.currentThread().interrupt();
             userInterface.showMessage(MessageType.ERROR, INTERRUPTED_ERROR + System.lineSeparator() + exception.getMessage());
         }
+    }
+
+    @Override
+    protected GamePhase getPhase() {
+        return GamePhase.PLACING_TILE;
     }
 
     @Override

@@ -4,6 +4,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.model.grid.GridDirection;
 import carcassonne.model.terrain.RotationDirection;
 import carcassonne.settings.GameSettings;
@@ -66,6 +67,11 @@ public class ControllerAdapter implements ControllerFacade {
     @Override
     public void requestTileRotation(RotationDirection direction) {
         runInBackground(() -> controller.requestTileRotation(direction));
+    }
+
+    @Override
+    public GameSnapshot getSnapshot() {
+        return controller.getSnapshot(); // the snapshot is immutable, thus no need to wait for the game logic thread
     }
 
     @Override

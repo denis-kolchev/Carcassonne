@@ -2,6 +2,7 @@ package carcassonne.control.state;
 
 import carcassonne.control.GameUserInterface;
 import carcassonne.control.MessageType;
+import carcassonne.control.snapshot.GamePhase;
 import carcassonne.model.Meeple;
 import carcassonne.model.Player;
 import carcassonne.model.ai.AbstractCarcassonneMove;
@@ -122,6 +123,11 @@ public class StateManning extends AbstractGameState {
     }
 
     @Override
+    protected GamePhase getPhase() {
+        return GamePhase.PLACING_MEEPLE;
+    }
+
+    @Override
     protected void entry() {
         Player player = round.getActivePlayer();
         Tile selectedTile = getSelectedTile();
@@ -131,7 +137,7 @@ public class StateManning extends AbstractGameState {
                 placeMeepleWithAI();
             } else {
                 userInterface.showMeeplePreview(selectedTile, player);
-                userInterface.showMeepleSelection(selectedTile, player);
+                userInterface.showMeepleSelection(selectedTile, player, selectedTile.getMeeplePositions(player, settings));
             }
         } else {
             if (!noMeeplesNotification[player.getNumber()] && !player.isComputerControlled()) { // Only warn player once until he regains meeples

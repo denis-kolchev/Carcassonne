@@ -1,6 +1,7 @@
 package carcassonne.control.state;
 
 import carcassonne.control.GameUserInterface;
+import carcassonne.control.snapshot.GamePhase;
 import carcassonne.model.Player;
 import carcassonne.model.Round;
 import carcassonne.model.ai.ArtificialIntelligence;
@@ -114,6 +115,19 @@ public abstract class AbstractGameState { // TODO (HIGH) [AI] separate human mov
      */
     protected TileSelection getTileSelection() {
         return stateMachine.getTileSelection();
+    }
+
+    /**
+     * Returns the phase of the game that this state represents.
+     * @return the game phase.
+     */
+    protected abstract GamePhase getPhase();
+
+    /**
+     * Publishes a new snapshot of the game, for changes that do not change the state.
+     */
+    protected void publishSnapshot() {
+        stateMachine.publishSnapshot();
     }
 
     /**

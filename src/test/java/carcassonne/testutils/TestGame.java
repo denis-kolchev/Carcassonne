@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.function.Consumer;
+
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.control.state.AbstractGameState;
 import carcassonne.control.state.StateExposingStateMachine;
 import carcassonne.control.state.StateGameOver;
@@ -33,9 +36,20 @@ public class TestGame {
      * Creates a new test game with default settings and a user interface that ignores all calls.
      */
     public TestGame(boolean printGridOnStateTransitions) {
+        this(printGridOnStateTransitions, _ -> {
+            // snapshots are read through getSnapshot()
+        });
+    }
+
+    /**
+     * Creates a new test game with default settings and a user interface that only passes on the game snapshots.
+     * @param printGridOnStateTransitions controls whether the grid is printed on state transitions.
+     * @param snapshotListener receives every snapshot the game passes to its user interface.
+     */
+    public TestGame(boolean printGridOnStateTransitions, Consumer<GameSnapshot> snapshotListener) {
         settings = new GameSettings();
         settings.setAIMoveDelay(0); // keeps AI turns in tests instant!
-        stateMachine = new StateExposingStateMachine(TestUserInterface.create(false), settings, printGridOnStateTransitions);
+        stateMachine = new StateExposingStateMachine(TestUserInterface.create(false, snapshotListener), settings, printGridOnStateTransitions);
     }
 
     /**
@@ -149,6 +163,14 @@ public class TestGame {
         assertTrue(placeable, "Cannot place tile " + tile.getType() + " at position (" + x + ", " + y + ")." + GridPrinter.printTile(tile));
         state().placeTile(x, y);
         assertTrue(getGrid().getSpot(x, y).isOccupied(), "Could not place " + tile.getType() + " at position (" + x + ", " + y + ").");
+    }
+
+    /**
+     * Returns the latest snapshot of the game, as user interfaces see it.
+     * @return the snapshot.
+     */
+    public GameSnapshot getSnapshot() {
+        return stateMachine.getSnapshot();
     }
 
     public Class<? extends AbstractGameState> getState() {

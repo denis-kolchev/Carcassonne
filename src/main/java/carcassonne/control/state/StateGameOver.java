@@ -1,6 +1,7 @@
 package carcassonne.control.state;
 
 import carcassonne.control.GameUserInterface;
+import carcassonne.control.snapshot.GamePhase;
 import carcassonne.model.ai.ArtificialIntelligence;
 import carcassonne.model.grid.GridDirection;
 import carcassonne.model.grid.GridPattern;
@@ -51,6 +52,11 @@ public class StateGameOver extends AbstractGameState {
         userInterface.disableScoreboard();
         exit();
         changeState(StateIdle.class);
+    }
+
+    @Override
+    protected GamePhase getPhase() {
+        return GamePhase.GAME_OVER;
     }
 
     @Override

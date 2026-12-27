@@ -2,6 +2,7 @@ package carcassonne.control.state;
 
 import carcassonne.control.GameUserInterface;
 import carcassonne.control.MessageType;
+import carcassonne.control.snapshot.GamePhase;
 import carcassonne.model.ai.ArtificialIntelligence;
 import carcassonne.model.grid.GridDirection;
 import carcassonne.settings.GameSettings;
@@ -47,6 +48,11 @@ public class StateIdle extends AbstractGameState {
     @Override
     public void skip() {
         // do nothing.
+    }
+
+    @Override
+    protected GamePhase getPhase() {
+        return GamePhase.IDLE;
     }
 
     @Override

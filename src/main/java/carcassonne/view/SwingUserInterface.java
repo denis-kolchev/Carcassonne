@@ -138,8 +138,8 @@ public class SwingUserInterface implements GameUserInterface {
     }
 
     @Override
-    public void showMeepleSelection(Tile tile, Player player) {
-        schedule(() -> meepleView.setTile(tile, player));
+    public void showMeepleSelection(Tile tile, Player player, List<GridDirection> positions) {
+        schedule(() -> meepleView.setTile(tile, player, positions));
     }
 
     @Override

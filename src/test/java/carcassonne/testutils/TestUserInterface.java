@@ -2,9 +2,11 @@ package carcassonne.testutils;
 
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import carcassonne.control.GameUserInterface;
+import carcassonne.control.snapshot.GameSnapshot;
 
 /**
  * Test double for the {@link GameUserInterface} that ignores every call and can log it. Tile choices of human players
@@ -22,6 +24,18 @@ public final class TestUserInterface {
      * @return the user interface.
      */
     public static GameUserInterface create(boolean logUiCalls) {
+        return create(logUiCalls, _ -> {
+            // snapshots are ignored
+        });
+    }
+
+    /**
+     * Creates a user interface that ignores all calls except the game snapshots it receives.
+     * @param logUiCalls controls whether every call is printed to the console.
+     * @param snapshotListener receives every snapshot passed to {@link GameUserInterface#stateChanged(GameSnapshot)}.
+     * @return the user interface.
+     */
+    public static GameUserInterface create(boolean logUiCalls, Consumer<GameSnapshot> snapshotListener) {
         return (GameUserInterface) Proxy.newProxyInstance(GameUserInterface.class.getClassLoader(), new Class<?>[] {GameUserInterface.class},
                 (proxy, method, arguments) -> {
                     switch (method.getName()) {
@@ -33,6 +47,10 @@ public final class TestUserInterface {
                         }
                         case "equals" -> {
                             return proxy == arguments[0];
+                        }
+                        case "stateChanged" -> {
+                            snapshotListener.accept((GameSnapshot) arguments[0]);
+                            return null;
                         }
                         default -> {
                             if (logUiCalls) {
