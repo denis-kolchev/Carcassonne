@@ -6,12 +6,17 @@ final class SessionTests: XCTestCase {
         let bounds = CGRect(x: 8.5, y: 3.5, width: 10, height: 5)
         let narrow = BoardFit(bounds: bounds, frame: CGSize(width: 512, height: 900))
         XCTAssertEqual(narrow.center, CGPoint(x: 13.5, y: 6))
-        XCTAssertEqual(narrow.size, 40)
+        XCTAssertEqual(narrow.size, 49.6)
         let short = BoardFit(bounds: bounds, frame: CGSize(width: 1200, height: 354))
-        XCTAssertEqual(short.size, 30)
+        XCTAssertEqual(short.size, 67.6)
         let start = BoardFit(bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
                              frame: CGSize(width: 900, height: 700))
-        XCTAssertEqual(start.size, 108)
+        XCTAssertEqual(start.size, 190)
+
+        let move = Spot(x: 19, y: 5, position: nil, owner: nil, terrain: nil)
+        let expanded = BoardFit(bounds: bounds, placements: [move], frame: CGSize(width: 566, height: 900))
+        XCTAssertEqual(expanded.center, CGPoint(x: 14, y: 6))
+        XCTAssertEqual(expanded.size, 50)
     }
 
     func testMeepleIcons() throws {

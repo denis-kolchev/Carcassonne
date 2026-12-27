@@ -4,12 +4,14 @@ struct BoardFit {
     let size: CGFloat
     let center: CGPoint
 
-    init(bounds: CGRect, frame: CGSize) {
-        center = CGPoint(x: bounds.midX, y: bounds.midY)
-        // Leave one cell for legal moves on every side, independent of tile rotation.
-        let width = max(1, frame.width - 32) / (bounds.width + 2)
-        let height = max(1, frame.height - 144) / (bounds.height + 2)
-        size = min(108, width, height)
+    init(bounds: CGRect, placements: [Spot] = [], frame: CGSize) {
+        let visible = placements.reduce(bounds) { rect, spot in
+            rect.union(CGRect(x: CGFloat(spot.x) - 0.5, y: CGFloat(spot.y) - 0.5, width: 1, height: 1))
+        }
+        center = CGPoint(x: visible.midX, y: visible.midY)
+        let width = max(1, frame.width - 16) / visible.width
+        let height = max(1, frame.height - 16) / visible.height
+        size = min(190, width, height)
     }
 }
 
@@ -32,7 +34,7 @@ struct Board: View {
     var body: some View {
         GeometryReader { geo in
             let origin = CGPoint(x: game.gridWidth / 2, y: game.gridHeight / 2)
-            let fit = BoardFit(bounds: tileBounds, frame: geo.size)
+            let fit = BoardFit(bounds: tileBounds, placements: game.tilePlacements, frame: geo.size)
             let size = automatic ? fit.size : manualSize
             let center = automatic && !game.tiles.isEmpty ? fit.center : origin
             let offset = automatic ? CGSize.zero : CGSize(width: pan.width + drag.width, height: pan.height + drag.height)
@@ -98,20 +100,27 @@ struct Board: View {
             })
             .clipped()
             .overlay(alignment: .bottomLeading) {
-                HStack {
+                if !automatic { manualControls }
+            }
+            .toolbar {
+                ToolbarItem {
                     Toggle(isOn: $automatic) {
                         Label("Авто", systemImage: "viewfinder")
                     }
+                    .labelStyle(.titleAndIcon)
                     .toggleStyle(.button)
                     .help(automatic ? "Вернуть ручной масштаб и положение" : "Держать всё поле в центре окна")
-                    if !automatic {
-                        Button { pan = .zero; manualSize = 108 } label: { Image(systemName: "scope") }.help("В центр")
-                        Image(systemName: "minus")
-                        Slider(value: $manualSize, in: 40...190).frame(width: 120)
-                        Image(systemName: "plus")
-                    }
-                }.padding(10).background(.regularMaterial, in: Capsule()).padding()
+                }
             }
         }
+    }
+
+    private var manualControls: some View {
+        HStack {
+            Button { pan = .zero; manualSize = 108 } label: { Image(systemName: "scope") }.help("В центр")
+            Image(systemName: "minus")
+            Slider(value: $manualSize, in: 40...190).frame(width: 120)
+            Image(systemName: "plus")
+        }.padding(10).background(.regularMaterial, in: Capsule()).padding()
     }
 }
