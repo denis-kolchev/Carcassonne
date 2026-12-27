@@ -87,14 +87,14 @@ final class Session: ObservableObject {
         busy = false
     }
 
-    func start(hand: Int, roles: [String]) async {
+    func start(options: Options) async {
         stop()
         busy = true
         let process = Process()
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [project.appending(path: "macOS/engine.sh").path, directory.path, String(hand)] + roles
+        process.arguments = [project.appending(path: "macOS/engine.sh").path, directory.path] + options.arguments
         let commands = Pipe(), output = Pipe()
         process.standardInput = commands
         process.standardOutput = output

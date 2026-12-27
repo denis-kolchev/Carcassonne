@@ -36,6 +36,10 @@ This development client uses the source checkout. Each round launches
 and runs it headlessly. SwiftUI reads the existing tile images from the checkout.
 The Maven application still uses Swing.
 
+Open **Игра → Настройки партии…** (⌘,) to customize players, bot behavior,
+board dimensions, scoring, meeple rules and the tile distribution. Settings
+are saved locally and applied when the next round starts.
+
 Drag the board to pan, use the slider to zoom and press the left or right
 arrow to rotate the selected tile. Hover over a highlighted square for a preview.
 Click to place the tile, then choose a meeple position or press Space to pass.

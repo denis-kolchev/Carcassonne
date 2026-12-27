@@ -3,9 +3,7 @@ import SwiftUI
 @main
 struct CarcassonneApp: App {
     @StateObject private var session = Session()
-    @State private var count = 2
-    @State private var hand = 1
-    @State private var roles = ["HUMAN", "MODERATE", "MODERATE", "MODERATE", "MODERATE"]
+    @StateObject private var preferences = Preferences()
     @State private var confirm = false
 
     var body: some Scene {
@@ -34,29 +32,42 @@ struct CarcassonneApp: App {
                 Button("Отмена", role: .cancel) {}
             }
         }.defaultSize(width: 1150, height: 780)
+        .commands {
+            CommandMenu("Игра") {
+                SettingsLink { Text("Настройки партии…") }
+                Toggle("Автомасштаб", isOn: $automatic)
+                Divider()
+                Button("Завершить партию…") { confirm = true }
+                    .disabled(session.game?.over != false || session.busy)
+            }
+        }
+        Settings {
+            GameSettingsView(options: $preferences.options)
+        }
     }
 
+    @AppStorage("automaticBoardFit") private var automatic = false
+
     private var setup: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 12) {
             Image(nsImage: NSImage(contentsOf: project.appending(path: "src/main/resources/splash.png")) ?? NSImage())
                 .resizable().scaledToFit().frame(width: 350, height: 135)
             Text("Новая партия").font(.largeTitle.bold())
-            Stepper("Игроки · \(count)", value: $count, in: 2...5)
-            ForEach(0..<count, id: \.self) { index in
-                Picker("Игрок \(index + 1)", selection: $roles[index]) {
-                    Text("Человек").tag("HUMAN")
-                    Text("Бот · легко").tag("EASY")
-                    Text("Бот · средне").tag("MODERATE")
-                    Text("Бот · сложно").tag("HARD")
-                }
+            Stepper("Игроки · \(preferences.options.count)", value: $preferences.options.count, in: 2...5)
+            ForEach(0..<preferences.options.count, id: \.self) { index in
+                RolePicker(index: index, role: $preferences.options.roles[index])
             }
-            Stepper("Тайлов на руке · \(hand)", value: $hand, in: 1...5)
+            Stepper("Тайлов на руке · \(preferences.options.hand)", value: $preferences.options.hand, in: 1...5)
+            SettingsLink { Label("Настройки партии…", systemImage: "gearshape") }
+            if preferences.options.emptyDeck {
+                Text("Добавьте тайлы в настройках колоды.").foregroundStyle(.red)
+            }
             if session.busy {
                 ProgressView("Запускаю движок…")
             } else {
                 Button("Начать игру") {
-                    Task { await session.start(hand: hand, roles: Array(roles.prefix(count))) }
-                }.keyboardShortcut(.defaultAction).controlSize(.large)
+                    Task { await session.start(options: preferences.options) }
+                }.disabled(preferences.options.emptyDeck).keyboardShortcut(.defaultAction).controlSize(.large)
             }
         }.frame(width: 350).disabled(session.busy)
     }

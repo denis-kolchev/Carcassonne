@@ -28,7 +28,19 @@ final class SessionTests: XCTestCase {
     @MainActor
     func testLocalRound() async throws {
         let session = Session()
-        let task = Task { await session.start(hand: 2, roles: ["HUMAN", "HUMAN"]) }
+        var options = Options()
+        options.roles[1] = "HUMAN"
+        options.names[0] = "Аня = 1"
+        options.colors[0] = "GREEN"
+        options.colors[1] = "#40AF09"
+        options.width = 31
+        options.height = 19
+        options.hand = 2
+        options.multiplier = 2
+        let catalog = try await TileCatalog.load()
+        let preset = try XCTUnwrap(catalog.presets.first { $0.id == "ORIGINAL" })
+        options.quantities = Dictionary(uniqueKeysWithValues: zip(catalog.tiles, preset.counts))
+        let task = Task { await session.start(options: options) }
         defer { session.stop() }
         func waitForTurn() async throws {
             for _ in 0..<500 {
@@ -39,6 +51,12 @@ final class SessionTests: XCTestCase {
             XCTFail("No response from the engine")
         }
         try await waitForTurn()
+        XCTAssertEqual(session.game?.gridWidth, 31)
+        XCTAssertEqual(session.game?.gridHeight, 19)
+        XCTAssertEqual(session.game?.players.first?.name, "Аня = 1")
+        XCTAssertEqual(session.game?.players.first?.color.green, 108)
+        XCTAssertEqual(session.game?.players.last?.color.green, 175)
+        XCTAssertEqual(session.game?.stackSize, preset.counts.reduce(0, +) * 2 - 4)
         XCTAssertEqual(session.game?.handOfTiles.count, 2)
         session.send("select 1")
         try await waitForTurn()
