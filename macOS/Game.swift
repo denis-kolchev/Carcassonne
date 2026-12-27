@@ -1,0 +1,108 @@
+import SwiftUI
+
+let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+
+struct Player: Decodable {
+    struct RGB: Decodable {
+        let red, green, blue: Double
+    }
+    let number, score, freeMeeples: Int
+    let name: String
+    let color: RGB
+    var tint: Color { Color(red: color.red/255, green: color.green/255, blue: color.blue/255) }
+}
+
+struct Tile: Decodable {
+    let type, rotation: String
+    let x, y: Int?
+
+    var image: Image {
+        let index = ["UP", "TILTED_RIGHT", "UPSIDE_DOWN", "TILTED_LEFT"].firstIndex(of: rotation) ?? 0
+        let base = project.appending(path: "src/main/resources/tiles/\(type)")
+        for i in [index, index % 2, 0] {
+            let path = base.path + "\(i).png"
+            let key = NSImage.Name(path)
+            if let cached = NSImage(named: key) { return Image(nsImage: cached) }
+            if let image = NSImage(contentsOfFile: path) {
+                image.setName(key)
+                return Image(nsImage: image)
+            }
+        }
+        return Image(systemName: "questionmark.square")
+    }
+}
+
+struct Spot: Decodable, Hashable {
+    let x, y: Int
+    let position: String?
+    let owner: Int?
+}
+
+struct Game: Decodable {
+    let phase: String
+    let activePlayer, stackSize, selectedTile, gridWidth, gridHeight: Int
+    let players: [Player]
+    let tiles, handOfTiles: [Tile]
+    let tilePlacements, meeplePlacements, meeples: [Spot]
+    let winners: [Int]
+    var over: Bool { phase == "GAME_OVER" }
+}
+
+@MainActor
+final class Session: ObservableObject {
+    @Published var game: Game?
+    @Published var busy = false
+    @Published var message: String?
+    private var engine: Process?
+    private var input: FileHandle?
+
+    func stop() {
+        try? input?.close()
+        input = nil
+        if engine?.isRunning == true { engine?.terminate() }
+        engine = nil
+        game = nil
+        busy = false
+    }
+
+    func start(hand: Int, roles: [String]) async {
+        stop()
+        busy = true
+        let process = Process()
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [project.appending(path: "macOS/engine.sh").path, directory.path, String(hand)] + roles
+        let commands = Pipe(), output = Pipe()
+        process.standardInput = commands
+        process.standardOutput = output
+        input = commands.fileHandleForWriting
+        engine = process
+        do {
+            try process.run()
+            let decoder = JSONDecoder()
+            for try await line in output.fileHandleForReading.bytes.lines {
+                guard engine === process else { return }
+                if line == "ready" { busy = false }
+                else if line.hasPrefix("\"") { message = try decoder.decode(String.self, from: Data(line.utf8)) }
+                else { game = try decoder.decode(Game.self, from: Data(line.utf8)) }
+            }
+            if engine === process {
+                stop()
+                message = "Движок остановился. Проверьте установку JDK 25 или новее и журнал запуска."
+            }
+        } catch {
+            if engine === process {
+                stop()
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    func send(_ command: String) {
+        guard !busy, let input else { return }
+        busy = true
+        do { try input.write(contentsOf: Data((command + "\n").utf8)) }
+        catch { stop(); message = error.localizedDescription }
+    }
+}

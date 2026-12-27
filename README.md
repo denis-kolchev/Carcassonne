@@ -24,6 +24,22 @@ For more information about the board game, this computer game implementation, or
 ### Latest Release
 The latest release can be found [here](https://github.com/tsaglam/Carcassonne/releases/latest), and all releases can be found [here](https://github.com/tsaglam/Carcassonne/releases).
 
+### SwiftUI on macOS
+
+On macOS 14 or later, install Xcode 15 or later and a JDK 25 or later. Open
+`Package.swift` in Xcode, select Carcassonne and My Mac, then press ⌘R.
+From the repository root you can also run `swift run Carcassonne` or
+`swift test` for the engine integration test.
+
+This development client uses the source checkout. Each round launches
+`macOS/engine.sh`, which compiles the Java controller into a temporary directory
+and runs it headlessly. SwiftUI reads the existing tile images from the checkout.
+The Maven application still uses Swing.
+
+Drag the board to pan, use the slider to zoom and press the left or right
+arrow to rotate the selected tile. Hover over a highlighted square for a preview.
+Click to place the tile, then choose a meeple position or press Space to pass.
+
 ### Download & Run
 Download the file for your system from the [latest release](https://github.com/tsaglam/Carcassonne/releases/latest). The installers bring their own Java runtime:
  - **macOS** (Apple Silicon): open the `.dmg` and drag Carcassonne onto Applications.[^macos]

@@ -1,12 +1,13 @@
 package carcassonne.control;
 
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.model.grid.GridDirection;
+import carcassonne.model.terrain.RotationDirection;
 import carcassonne.settings.GameSettings;
-import carcassonne.view.GlobalKeyBindingManager;
 
 /**
- * Facade for the game controller. Allows to call view classes or potentially external services to make requests
- * regarding the game flow.
+ * Facade for the game controller. Allows user interfaces or potentially external services to make requests regarding
+ * the game flow.
  * @author Timur Saglam
  */
 public interface ControllerFacade {
@@ -40,10 +41,23 @@ public interface ControllerFacade {
     void requestTilePlacement(int x, int y);
 
     /**
-     * Getter for the global key binding manager.
-     * @return the global key bindings.
+     * Requests to select one of the tiles offered by {@link GameUserInterface#showTileSelection}.
+     * @param index is the index of the tile to select.
      */
-    GlobalKeyBindingManager getKeyBindings();
+    void requestTileSelection(int index);
+
+    /**
+     * Requests to rotate the selected tile.
+     * @param direction is the direction to rotate in.
+     */
+    void requestTileRotation(RotationDirection direction);
+
+    /**
+     * Returns the current state of the game. Unlike the requests, this does not wait for the game logic and may be called
+     * from any thread.
+     * @return the latest immutable snapshot of the game.
+     */
+    GameSnapshot getSnapshot();
 
     /**
      * Getter for the global game settings.

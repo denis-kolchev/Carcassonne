@@ -3,12 +3,13 @@ package carcassonne.control.state;
 import java.util.HashMap;
 import java.util.Map;
 
+import carcassonne.control.GameUserInterface;
+import carcassonne.control.snapshot.GameSnapshot;
 import carcassonne.model.Round;
 import carcassonne.model.ai.ArtificialIntelligence;
 import carcassonne.model.grid.Grid;
 import carcassonne.model.tile.TileStack;
 import carcassonne.settings.GameSettings;
-import carcassonne.view.ViewFacade;
 
 /**
  * State machine for the Carcassonne game state.
@@ -18,22 +19,32 @@ public class StateMachine {
     private boolean abortRequested;
     private AbstractGameState currentState;
     private final Map<Class<? extends AbstractGameState>, AbstractGameState> stateMap;
-    private final ViewFacade views;
+    private final GameUserInterface userInterface;
+    private final GameSettings settings;
+    private final TileSelection tileSelection;
+    private Round round;
+    private TileStack tileStack;
+    private Grid grid;
+    private int transitionCount;
+    private volatile GameSnapshot snapshot;
 
     /**
      * Creates a Carcassonne state machine.
-     * @param views is the facade to all user interfaces.
+     * @param userInterface is the user interface that presents the game.
      * @param playerAI is the employed AI for computer-controlled players.
      * @param settings are the game settings.
      */
-    public StateMachine(ViewFacade views, ArtificialIntelligence playerAI, GameSettings settings) {
-        this.views = views;
+    public StateMachine(GameUserInterface userInterface, ArtificialIntelligence playerAI, GameSettings settings) {
+        this.userInterface = userInterface;
+        this.settings = settings;
+        snapshot = GameSnapshot.IDLE;
+        tileSelection = new TileSelection();
         stateMap = new HashMap<>();
-        currentState = new StateIdle(this, settings, views, playerAI);
+        currentState = new StateIdle(this, settings, userInterface, playerAI);
         registerState(currentState);
-        registerState(new StateManning(this, settings, views, playerAI));
-        registerState(new StatePlacing(this, settings, views, playerAI));
-        registerState(new StateGameOver(this, settings, views, playerAI));
+        registerState(new StateManning(this, settings, userInterface, playerAI));
+        registerState(new StatePlacing(this, settings, userInterface, playerAI));
+        registerState(new StateGameOver(this, settings, userInterface, playerAI));
     }
 
     /**
@@ -42,6 +53,30 @@ public class StateMachine {
      */
     public AbstractGameState getCurrentState() {
         return currentState;
+    }
+
+    /**
+     * Returns the latest snapshot of the game. May be called from any thread.
+     * @return the immutable snapshot.
+     */
+    public GameSnapshot getSnapshot() {
+        return snapshot;
+    }
+
+    /**
+     * Creates a new snapshot of the game, publishes it for {@link #getSnapshot()} and passes it to the user interface.
+     */
+    /* package-private */ void publishSnapshot() {
+        snapshot = SnapshotFactory.create(currentState.getPhase(), round, grid, tileStack, tileSelection, settings);
+        userInterface.stateChanged(snapshot);
+    }
+
+    /**
+     * Returns the tile choice of human players, which all states share.
+     * @return the tile selection.
+     */
+    /* package-private */ TileSelection getTileSelection() {
+        return tileSelection;
     }
 
     /**
@@ -69,6 +104,7 @@ public class StateMachine {
      * @param stateType specifies the target state to change to.
      */
     /* package-private */ void changeState(Class<? extends AbstractGameState> stateType) {
+        int transition = ++transitionCount;
         currentState.exit();
         if (abortRequested && stateType == StatePlacing.class) {
             abortRequested = false;
@@ -80,6 +116,9 @@ public class StateMachine {
             }
             currentState.entry();
         }
+        if (transition == transitionCount) { // the entry did not already change the state again, so the game waits now
+            publishSnapshot();
+        }
     }
 
     /**
@@ -89,7 +128,10 @@ public class StateMachine {
      * @param newGrid is the new (and empty) grid.
      */
     /* package-private */ void updateStates(Round newRound, TileStack tileStack, Grid newGrid) {
-        views.onScoreboard(it -> it.rebuild(newRound.getPlayerCount()));
+        round = newRound;
+        this.tileStack = tileStack;
+        grid = newGrid;
+        userInterface.rebuildScoreboard(newRound.getPlayerCount());
         for (AbstractGameState state : stateMap.values()) {
             state.updateState(newRound, tileStack, newGrid);
         }

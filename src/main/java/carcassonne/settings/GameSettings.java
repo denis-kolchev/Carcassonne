@@ -1,7 +1,5 @@
 package carcassonne.settings;
 
-import java.awt.Color;
-import java.awt.EventQueue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -9,14 +7,13 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import carcassonne.model.Player;
 import carcassonne.model.ai.Difficulty;
 import carcassonne.model.terrain.TerrainType;
 import carcassonne.model.tile.TileDistribution;
 import carcassonne.util.MinkowskiDistance;
-import carcassonne.view.NotifiableView;
-import carcassonne.view.PaintShop;
 
 /**
  * Class for the management of the Carcassonne game settings.
@@ -28,6 +25,9 @@ public class GameSettings {
     public static final int MAXIMAL_TILES_ON_HAND = 5;
     public static final int TILE_RESOLUTION = 500;
     public static final int MAXIMAL_MEEPLES = 7;
+    public static final int MAXIMAL_AI_MOVE_DELAY_IN_MILLISECONDS = 1500;
+    public static final int AI_MOVE_DELAY_STEP_IN_MILLISECONDS = 100;
+    private static final int DEFAULT_AI_MOVE_DELAY_IN_MILLISECONDS = 400;
 
     // STRING CONSTANTS
     public static final String TILE_FILE_TYPE = ".png";
@@ -39,9 +39,8 @@ public class GameSettings {
     private static final String[] DEFAULT_NAMES = {"You", "Alice", "Bob", "Carol", "Dan"};
 
     // COLOR CONSTANTS:
-    public static final Color UI_COLOR = new Color(190, 190, 190);
-    private static final PlayerColor[] DEFAULT_COLORS = {new PlayerColor(30, 26, 197), new PlayerColor(151, 4, 12), new PlayerColor(14, 119, 25),
-            new PlayerColor(216, 124, 0), new PlayerColor(96, 0, 147)};
+    private static final PlayerColor[] DEFAULT_COLORS = {PlayerColorPreset.BLUE.getColor(), PlayerColorPreset.RED.getColor(),
+            PlayerColorPreset.GREEN.getColor(), PlayerColorPreset.ORANGE.getColor(), PlayerColorPreset.PURPLE.getColor()};
 
     // COSMETIC:
     private final List<PlayerColor> colors;
@@ -56,6 +55,7 @@ public class GameSettings {
     private final TileDistribution tileDistribution;
     private final List<Boolean> playerTypes;
     private final List<Difficulty> difficulties;
+    private int aiMoveDelay;
 
     // GAME RULES:
     private boolean allowFortifying;
@@ -66,7 +66,7 @@ public class GameSettings {
 
     // OTHER/INTERNAL
     private boolean gridSizeChanged;
-    private final List<NotifiableView> changeListeners;
+    private final List<SettingsListener> changeListeners;
 
     /**
      * Creates a settings instance. Instances hold different setting values when one is changed.
@@ -86,7 +86,16 @@ public class GameSettings {
         gridWidth = 45;
         gridHeight = 27;
         allowEnclaves = true;
-        changeListeners = new ArrayList<>();
+        aiMoveDelay = DEFAULT_AI_MOVE_DELAY_IN_MILLISECONDS;
+        changeListeners = new CopyOnWriteArrayList<>();
+    }
+
+    /**
+     * Getter for the AI move delay, the minimal duration of a move of a computer-controlled player.
+     * @return the AI move delay in milliseconds.
+     */
+    public int getAIMoveDelay() {
+        return aiMoveDelay;
     }
 
     /**
@@ -223,11 +232,19 @@ public class GameSettings {
     }
 
     /**
-     * Registers a view element that wants to listen to changes.
-     * @param notifiable is the view element.
+     * Registers a listener for changes of player names and colors.
+     * @param listener is called on the thread that changes the settings.
      */
-    public void registerNotifiable(NotifiableView notifiable) {
-        changeListeners.add(notifiable);
+    public void addListener(SettingsListener listener) {
+        changeListeners.add(listener);
+    }
+
+    /**
+     * Sets the AI move delay, the minimal duration of a move of a computer-controlled player.
+     * @param delayInMilliseconds is the new AI move delay in milliseconds.
+     */
+    public void setAIMoveDelay(int delayInMilliseconds) {
+        aiMoveDelay = delayInMilliseconds;
     }
 
     /**
@@ -299,11 +316,11 @@ public class GameSettings {
 
     /**
      * Changes the {@link PlayerColor} of a specific {@link Player}.
-     * @param color is the new base {@link Color}.
+     * @param color is the new color.
      * @param playerNumber is the number of the {@link Player}.
      */
-    public void setPlayerColor(Color color, int playerNumber) {
-        colors.set(playerNumber, new PlayerColor(color));
+    public void setPlayerColor(PlayerColor color, int playerNumber) {
+        colors.set(playerNumber, color);
         notifyListeners();
     }
 
@@ -360,9 +377,8 @@ public class GameSettings {
     }
 
     private void notifyListeners() {
-        PaintShop.clearCachedImages();
-        for (NotifiableView notifiable : changeListeners) {
-            EventQueue.invokeLater(notifiable::notifyChange);
+        for (SettingsListener listener : changeListeners) {
+            listener.settingsChanged();
         }
     }
 

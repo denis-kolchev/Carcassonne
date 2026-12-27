@@ -42,6 +42,7 @@ public class MainView extends JFrame implements NotifiableView {
 
     // FIELDS:
     private final ControllerFacade controller;
+    private GlobalKeyBindingManager keyBindings;
     private Player currentPlayer;
     private int gridHeight;
     private int gridWidth;
@@ -68,6 +69,7 @@ public class MainView extends JFrame implements NotifiableView {
      * @param keyBindings are the global key bindings.
      */
     public void addKeyBindings(GlobalKeyBindingManager keyBindings) {
+        this.keyBindings = keyBindings;
         InputMap inputMap = scrollPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
         ActionMap actionMap = scrollPane.getActionMap();
         keyBindings.addKeyBindingsToMaps(inputMap, actionMap);
@@ -137,6 +139,14 @@ public class MainView extends JFrame implements NotifiableView {
     }
 
     /**
+     * Returns the global key bindings added to this UI, so that other windows can use them as well.
+     * @return the global key bindings.
+     */
+    public GlobalKeyBindingManager getKeyBindings() {
+        return keyBindings;
+    }
+
+    /**
      * Grants access to the scoreboard.
      * @return the scoreboard.
      */
@@ -148,44 +158,32 @@ public class MainView extends JFrame implements NotifiableView {
      * Grants access to the current zoom level of the UI.
      * @return the zoom level.
      */
-    public synchronized int getZoom() {
+    public int getZoom() {
         return zoomLevel;
     }
 
     /**
      * Zooms in if the maximum zoom level has not been reached.
-     * @param mode determines the zoom mode, which affects image quality and performance.
      */
-    public synchronized void zoomIn(ZoomMode mode) {
-        if (zoomLevel < ZoomConfig.MAX_LEVEL.pixels()) {
-            zoomLevel += mode == FAST ? ZoomConfig.STEP_SMALL.pixels() : ZoomConfig.STEP.pixels();
-            updateToChangedZoomLevel(mode);
-            menu.getZoomSlider().setValueSneakily(zoomLevel); // ensures the slider is updated when using key bindings.
-        }
+    public void zoomIn() {
+        zoomBy(ZoomConfig.STEP.pixels(), SMOOTH);
     }
 
     /**
      * Zooms out if the minimum zoom level has not been reached.
-     * @param mode determines the zoom mode, which affects image quality and performance.
      */
-    public synchronized void zoomOut(ZoomMode mode) {
-        if (zoomLevel > ZoomConfig.MIN_LEVEL.pixels()) {
-            zoomLevel -= mode == FAST ? ZoomConfig.STEP_SMALL.pixels() : ZoomConfig.STEP.pixels();
-            updateToChangedZoomLevel(mode);
-            menu.getZoomSlider().setValueSneakily(zoomLevel); // ensures the slider is updated when using key bindings.
-        }
+    public void zoomOut() {
+        zoomBy(-ZoomConfig.STEP.pixels(), SMOOTH);
     }
 
     /**
-     * Updates the zoom level if it is in the valid range.
-     * @param level is the zoom level.
+     * Updates the zoom level.
+     * @param level is the zoom level, which has to be between the minimum and maximum level.
      * @param mode determines the zoom mode, which affects image quality and performance.
      */
-    public synchronized void setZoom(int level, ZoomMode mode) {
-        if (level <= ZoomConfig.MAX_LEVEL.pixels() && level >= ZoomConfig.MIN_LEVEL.pixels()) {
-            zoomLevel = level;
-            updateToChangedZoomLevel(mode);
-        }
+    public void setZoom(int level, ZoomMode mode) {
+        zoomLevel = level;
+        updateToChangedZoomLevel(mode);
     }
 
     /**
@@ -195,12 +193,10 @@ public class MainView extends JFrame implements NotifiableView {
     public void updateToChangedZoomLevel(ZoomMode mode) {
         if (currentPlayer != null) { // only update highlights when there is an active round
             if (mode == SMOOTH) {
-                tileLayer.refreshHighlight(PaintShop.getColoredHighlight(currentPlayer, zoomLevel, false));
+                tileLayer.refreshHighlight(PaintShop.getColoredHighlight(currentPlayer, zoomLevel));
             } else {
                 tileLayer.disableColoredHighlight();
             }
-        } else {
-            tileLayer.resetPlacementHighlights();
         }
         tileLayer.changeZoomLevel(zoomLevel, mode == FAST);
         meepleLayer.synchronizeLayerSizes(gridWidth, gridHeight, zoomLevel); // IMPORTANT: Ensures that the meeples are on the tiles.
@@ -218,7 +214,7 @@ public class MainView extends JFrame implements NotifiableView {
             scrollPane.validateAndCenter(); // ensures centered view on game start for heterogeneous multi-monitor setups
         }
         this.currentPlayer = currentPlayer;
-        ImageIcon newHighlight = PaintShop.getColoredHighlight(currentPlayer, zoomLevel, false);
+        ImageIcon newHighlight = PaintShop.getColoredHighlight(currentPlayer, zoomLevel);
         tileLayer.refreshHighlight(newHighlight);
     }
 
@@ -314,7 +310,7 @@ public class MainView extends JFrame implements NotifiableView {
         setLayout(new BorderLayout());
         scrollPane = LookAndFeelUtil.createModifiedScrollPane();
         scrollPane.addLayers(meepleLayer, tileLayer);
-        scrollPane.addZoomListener(() -> zoomIn(FAST), () -> zoomOut(FAST));
+        scrollPane.addZoomListener(it -> zoomBy(it, FAST));
         add(scrollPane, BorderLayout.CENTER);
         setMinimumSize(MINIMAL_WINDOW_SIZE);
         Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
@@ -324,6 +320,15 @@ public class MainView extends JFrame implements NotifiableView {
         setPreferredSize(new Dimension(width, height));
         addWindowListener(new WindowMaximizationAdapter(this)); // fix for Windows
         pack();
+    }
+
+    private void zoomBy(int pixels, ZoomMode mode) {
+        // long avoids an integer overflow for huge scroll amounts!
+        int newLevel = Math.clamp((long) zoomLevel + pixels, ZoomConfig.MIN_LEVEL.pixels(), ZoomConfig.MAX_LEVEL.pixels());
+        if (newLevel != zoomLevel) {
+            setZoom(newLevel, mode);
+            menu.getZoomSlider().setValue(zoomLevel); // also moves the slider for keys, menu, and mouse wheel!
+        }
     }
 
     private void checkCoordinates(int x, int y) {

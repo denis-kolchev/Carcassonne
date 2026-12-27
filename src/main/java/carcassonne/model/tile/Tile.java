@@ -1,9 +1,9 @@
 package carcassonne.model.tile;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
-
-import javax.swing.ImageIcon;
+import java.util.List;
 
 import carcassonne.model.Meeple;
 import carcassonne.model.Player;
@@ -13,7 +13,6 @@ import carcassonne.model.terrain.RotationDirection;
 import carcassonne.model.terrain.TerrainType;
 import carcassonne.model.terrain.TileTerrain;
 import carcassonne.settings.GameSettings;
-import carcassonne.util.ConcurrentTileImageScaler;
 
 /**
  * The tile of a grid.
@@ -61,25 +60,6 @@ public class Tile {
      */
     public GridSpot getGridSpot() {
         return gridSpot;
-    }
-
-    /**
-     * Getter for the scaled tile image. The image depends on the orientation of the tile.
-     * @param edgeLength specifies the edge length of the image in pixels.
-     * @return the image depicting the tile.
-     */
-    public ImageIcon getScaledIcon(int edgeLength) {
-        return getScaledIcon(edgeLength, false);
-    }
-
-    /**
-     * Getter for the scaled tile image with HiDPI support. The image depends on the orientation of the tile.
-     * @param edgeLength specifies the edge length of the image in pixels.
-     * @param fastScaling specifies whether a fast scaling algorithm should be used.
-     * @return the image depicting the tile.
-     */
-    public ImageIcon getScaledIcon(int edgeLength, boolean fastScaling) {
-        return new ImageIcon(ConcurrentTileImageScaler.getScaledMultiResolutionImage(this, edgeLength, fastScaling));
     }
 
     /**
@@ -199,6 +179,22 @@ public class Tile {
             }
         }
         return placeable;
+    }
+
+    /**
+     * Determines all positions on this tile where a specific player can place a meeple. A position must have a meeple
+     * spot, meeples must be allowed on its terrain by the game settings, and the pattern there must allow the meeple.
+     * @param player is the player in question.
+     * @param settings are the game settings.
+     * @return the legal positions, which are empty if the tile is not placed or already has a meeple.
+     */
+    public List<GridDirection> getMeeplePositions(Player player, GameSettings settings) {
+        if (hasMeeple()) {
+            return List.of();
+        }
+        return Arrays.stream(GridDirection.values())
+                .filter(it -> hasMeepleSpot(it) && settings.getMeepleRule(getTerrain(it)) && allowsPlacingMeeple(it, player, settings))
+                .toList();
     }
 
     /**

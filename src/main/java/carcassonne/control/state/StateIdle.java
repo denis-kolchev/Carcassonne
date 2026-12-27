@@ -1,11 +1,11 @@
 package carcassonne.control.state;
 
+import carcassonne.control.GameUserInterface;
+import carcassonne.control.MessageType;
+import carcassonne.control.snapshot.GamePhase;
 import carcassonne.model.ai.ArtificialIntelligence;
 import carcassonne.model.grid.GridDirection;
 import carcassonne.settings.GameSettings;
-import carcassonne.view.ViewFacade;
-import carcassonne.view.main.MainView;
-import carcassonne.view.util.GameMessage;
 
 /**
  * The specific state if no game is running.
@@ -17,16 +17,17 @@ public class StateIdle extends AbstractGameState {
      * Constructor of the state.
      * @param stateMachine is the state machine managing this state.
      * @param settings are the game settings.
-     * @param views contains the user interfaces.
+     * @param userInterface is the user interface that presents the game.
      * @param playerAI is the current AI strategy.
      */
-    public StateIdle(StateMachine stateMachine, GameSettings settings, ViewFacade views, ArtificialIntelligence playerAI) {
-        super(stateMachine, settings, views, playerAI);
+    public StateIdle(StateMachine stateMachine, GameSettings settings, GameUserInterface userInterface,
+            ArtificialIntelligence playerAI) {
+        super(stateMachine, settings, userInterface, playerAI);
     }
 
     @Override
     public void abortGame() {
-        views.reroute(() -> GameMessage.showMessage("There is currently no game running."));
+        userInterface.showMessage(MessageType.INFO, "There is currently no game running.");
     }
 
     @Override
@@ -50,8 +51,13 @@ public class StateIdle extends AbstractGameState {
     }
 
     @Override
+    protected GamePhase getPhase() {
+        return GamePhase.IDLE;
+    }
+
+    @Override
     protected void entry() {
-        views.onMainView(MainView::resetGrid);
+        userInterface.resetGrid();
     }
 
     @Override

@@ -3,6 +3,7 @@ package carcassonne.view.secondary;
 import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.swing.ImageIcon;
@@ -14,9 +15,10 @@ import carcassonne.model.grid.GridDirection;
 import carcassonne.model.terrain.TerrainType;
 import carcassonne.model.tile.Tile;
 import carcassonne.settings.GameSettings;
-import carcassonne.util.ImageLoadingUtil;
+import carcassonne.view.image.ImageLoadingUtil;
 import carcassonne.view.main.MainView;
 import carcassonne.view.util.MouseClickListener;
+import carcassonne.view.util.SwingColors;
 
 /**
  * A view for the placement of Meeples on the Tile that was placed previously.
@@ -28,6 +30,7 @@ public class MeepleView extends SecondaryView {
     private final Map<TerrainType, ImageIcon> meepleIcons;
     private Color defaultButtonColor;
     private Tile tile;
+    private List<GridDirection> allowedPositions;
 
     /**
      * Creates the view.
@@ -47,12 +50,14 @@ public class MeepleView extends SecondaryView {
      * implements the template method pattern using the method <code>update()</code>.
      * @param tile sets the tile.
      * @param currentPlayer sets the color scheme according to the player.
+     * @param allowedPositions are the positions where the game logic allows the player to place a meeple.
      */
-    public void setTile(Tile tile, Player currentPlayer) {
+    public void setTile(Tile tile, Player currentPlayer, List<GridDirection> allowedPositions) {
         if (tile == null) {
             throw new IllegalArgumentException("Tried to set the tile of the " + getClass().getSimpleName() + " to null.");
         }
         this.tile = tile;
+        this.allowedPositions = allowedPositions;
         setCurrentPlayer(currentPlayer);
         updatePlacementButtons();
         showUI();
@@ -100,12 +105,12 @@ public class MeepleView extends SecondaryView {
             } else {
                 button.setIcon(getMeepleIcon(TerrainType.OTHER));
             }
-            if (placeable && tile.allowsPlacingMeeple(direction, currentPlayer, controller.getSettings())) {
+            if (allowedPositions.contains(direction)) {
                 button.setEnabled(true);
                 button.setBackground(defaultButtonColor);
             } else {
                 button.setEnabled(false);
-                button.setBackground(currentPlayer.getColor().lightColor());
+                button.setBackground(SwingColors.light(currentPlayer.getColor()));
             }
         }
     }

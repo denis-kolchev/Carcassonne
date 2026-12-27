@@ -6,6 +6,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -19,6 +20,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JSlider;
 
 import carcassonne.model.ai.Difficulty;
 import carcassonne.model.terrain.TerrainType;
@@ -28,6 +30,8 @@ import carcassonne.view.NotifiableView;
 import carcassonne.view.menubar.Scoreboard;
 import carcassonne.view.util.FixedSizeLabel;
 import carcassonne.view.util.MouseClickListener;
+import carcassonne.view.util.RoundedPanel;
+import carcassonne.view.util.SwingColors;
 
 /**
  * All-in-one settings UI for the player settings. This includes the player name, the player type and the number of
@@ -40,22 +44,30 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
     private static final long serialVersionUID = -4633728570151183720L;
 
     // UI LAYOUT:
-    private static final int PADDING = 5;
+    private static final int PADDING = 8;
+    private static final int CARD_PADDING = 2;
     private static final int PLAYER_LABEL_WIDTH = 75;
     private static final int PLAYER_LABEL_POSITION = 1;
     private static final int BUTTON_HORIZONTAL_STRUT = 81; // leaves room for the difficulty dropdown and keeps the dialog width on macOS!
     private static final int CLOSE_BUTTON_WIDTH = 125;
+    private static final int AI_MOVE_DELAY_SLIDER_WIDTH = 280;
+    private static final int AI_MOVE_DELAY_VALUE_WIDTH = 40;
+    private static final double MILLISECONDS_PER_SECOND = 1000.0;
 
     // TEXT:
     private static final String AESTHETIC = "AI Aesthetic:";
     private static final String AESTHETIC_TOOL_TIP = "Affects how AI players place tiles. The effect is most pronounced with only AI players and a bigger tile stack.";
+    private static final String AI_MOVE_DELAY = "AI Move Delay:";
+    private static final String AI_MOVE_DELAY_TOOL_TIP = "Minimum time each AI move takes, so that the moves of several AI players stay easy to follow.";
+    private static final String NO_AI_MOVE_DELAY = "None";
+    private static final String AI_MOVE_DELAY_FORMAT = "%.1f s";
     private static final String HAND_TOOL_TIP = "Number of tiles on the player's hand";
     private static final String HAND = "Hand of Tiles:";
     private static final String MEEPLE_RULES = "Meeple Placement on:";
     private static final String MEEPLE_RULES_TOOL_TIP = "Allow or forbid placing meeples on certain terrain";
     private static final String FORTIFYING = " Allow Fortifying Own Patterns:";
     private static final String FORTIFYING_TOOL_TIP = "Allow or forbid directly placing meeples on own patterns";
-    private static final String ENCLAVE = "Allow Enclaves of Free Spots";
+    private static final String ENCLAVE = "Allow Enclaves of Free Spots:";
     private static final String ENCLAVE_TOOL_TIP = "Allow or forbid enclosing free spots in the grid, leading to these spots forming enclaves.";
     private static final String SCORE_SPLITTING = " Split Score on Shared Patterns:";
     private static final String SCORE_SPLITTING_TOOL_TIP = "Split score among dominant players of pattern instead of warding the full score.";
@@ -64,7 +76,7 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
     private static final String CUSTOMIZE = "Customize";
     private static final String AI_PLAYER = "AI player";
     private static final String DIFFICULTY_TOOL_TIP = "Hard places farmers earlier, easy sometimes picks a weaker move at random.";
-    private static final String PLAYERS = "Players:";
+    private static final String PLAYERS = "Players";
     private static final String CLOSE = "Close";
     private static final String TITLE = "Player Settings";
     private static final String COLON = ":";
@@ -87,14 +99,14 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
         playerLabels = new ArrayList<>();
         buildPanels();
         buildWindow();
-        settings.registerNotifiable(this);
+        settings.addListener(NotifiableView.onEventDispatchThread(this));
     }
 
     @Override
     public void notifyChange() {
         for (int player = 0; player < GameSettings.MAXIMAL_PLAYERS; player++) {
             JLabel label = new FixedSizeLabel(SPACE + settings.getPlayerName(player), PLAYER_LABEL_WIDTH);
-            label.setForeground(settings.getPlayerColor(player));
+            label.setForeground(SwingColors.of(settings.getPlayerColor(player)));
             if (playerLabels.size() == GameSettings.MAXIMAL_PLAYERS) {
                 playerPanels.get(player).remove(playerLabels.remove(player));
             }
@@ -111,7 +123,7 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
 
     private void buildPanels() {
         JPanel mainPanel = new JPanel();
-        mainPanel.setBackground(Color.GRAY);
+        mainPanel.setBackground(Color.LIGHT_GRAY);
         mainPanel.setBorder(BorderFactory.createEmptyBorder(PADDING, PADDING, PADDING, PADDING));
         BoxLayout layout = new BoxLayout(mainPanel, BoxLayout.Y_AXIS);
         mainPanel.setLayout(layout);
@@ -119,6 +131,7 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
         addWithBox(mainPanel, createHandOfTilePanel());
         addWithBox(mainPanel, createPlayerPanel());
         addWithBox(mainPanel, createAIAestheticPanel());
+        addWithBox(mainPanel, createAIMoveDelayPanel());
         addWithBox(mainPanel, createPlacementRulePanel());
         addWithBox(mainPanel, createScoreSplittingPanel());
         addWithBox(mainPanel, createDualPanel());
@@ -152,11 +165,31 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
         return panel;
     }
 
+    private JPanel createAIMoveDelayPanel() {
+        JPanel panel = createBasicPanel(AI_MOVE_DELAY);
+        panel.setToolTipText(AI_MOVE_DELAY_TOOL_TIP);
+        int stepInMilliseconds = GameSettings.AI_MOVE_DELAY_STEP_IN_MILLISECONDS;
+        JSlider slider = new JSlider(0, GameSettings.MAXIMAL_AI_MOVE_DELAY_IN_MILLISECONDS / stepInMilliseconds,
+                settings.getAIMoveDelay() / stepInMilliseconds);
+        slider.setOpaque(false);
+        slider.setSnapToTicks(true);
+        slider.setMinorTickSpacing(1);
+        slider.setPreferredSize(new Dimension(AI_MOVE_DELAY_SLIDER_WIDTH, slider.getPreferredSize().height));
+        JLabel valueLabel = new FixedSizeLabel(describeAIMoveDelay(settings.getAIMoveDelay()), AI_MOVE_DELAY_VALUE_WIDTH);
+        slider.addChangeListener(_ -> {
+            int delayInMilliseconds = slider.getValue() * stepInMilliseconds;
+            settings.setAIMoveDelay(delayInMilliseconds);
+            valueLabel.setText(describeAIMoveDelay(delayInMilliseconds));
+        });
+        panel.add(slider);
+        panel.add(valueLabel);
+        return panel;
+    }
+
     private JPanel createBasicPanel() {
-        JPanel panel = new JPanel();
+        JPanel panel = new RoundedPanel();
         panel.setLayout(new FlowLayout(FlowLayout.LEFT));
-        panel.setBackground(Color.LIGHT_GRAY);
-        panel.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
+        panel.setBorder(BorderFactory.createEmptyBorder(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING));
         return panel;
     }
 
@@ -260,7 +293,7 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
     }
 
     private JPanel createPlayerNumberPanel() {
-        JPanel panel = createBasicPanel(PLAYERS);
+        JPanel panel = createBasicPanel(PLAYERS + COLON);
         ButtonGroup group = new ButtonGroup();
         for (int numberOfPlayers = 2; numberOfPlayers <= GameSettings.MAXIMAL_PLAYERS; numberOfPlayers++) {
             createPlayerNumberButton(numberOfPlayers, panel, group);
@@ -302,6 +335,13 @@ public class PlayerSettingsView extends JDialog implements NotifiableView {
         configurationButton.addActionListener(scoreboard.getSettingsListener(playerNumber));
         panel.add(configurationButton);
         return panel;
+    }
+
+    private static String describeAIMoveDelay(int delayInMilliseconds) {
+        if (delayInMilliseconds == 0) {
+            return NO_AI_MOVE_DELAY;
+        }
+        return String.format(Locale.ROOT, AI_MOVE_DELAY_FORMAT, delayInMilliseconds / MILLISECONDS_PER_SECOND);
     }
 
     private JLabel embolden(JLabel label) {

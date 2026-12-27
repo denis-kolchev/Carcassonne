@@ -1,7 +1,6 @@
 package carcassonne.model;
 
 import java.util.Arrays;
-import java.util.LinkedList;
 import java.util.List;
 
 import carcassonne.model.grid.Grid;
@@ -76,18 +75,17 @@ public class Round {
      * @return a list of names of the winning players.
      */
     public String winningPlayers() {
-        List<String> winnerList = new LinkedList<>();
-        int maxScore = 0;
-        for (Player player : players) {
-            if (player.getScore() >= maxScore) {
-                if (player.getScore() > maxScore) {
-                    winnerList.clear();
-                }
-                winnerList.add(player.getName());
-                maxScore = player.getScore();
-            }
-        }
+        List<String> winnerList = getWinningPlayers().stream().map(Player::getName).toList();
         return winnerList.toString().replaceAll(SQUARE_BRACKETS, NOTHING);
+    }
+
+    /**
+     * Determines the players with the highest score.
+     * @return the winning players, ordered by their number.
+     */
+    public List<Player> getWinningPlayers() {
+        int maxScore = Arrays.stream(players).mapToInt(Player::getScore).max().orElse(0);
+        return Arrays.stream(players).filter(it -> it.getScore() == maxScore).toList();
     }
 
     /**

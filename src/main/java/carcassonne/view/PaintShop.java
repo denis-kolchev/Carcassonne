@@ -3,7 +3,6 @@ package carcassonne.view;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Image;
-import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.EnumMap;
@@ -16,9 +15,10 @@ import carcassonne.model.Player;
 import carcassonne.model.terrain.TerrainType;
 import carcassonne.model.tile.Tile;
 import carcassonne.settings.GameSettings;
-import carcassonne.util.ConcurrentTileImageScaler;
-import carcassonne.util.FastImageScaler;
-import carcassonne.util.ImageLoadingUtil;
+import carcassonne.view.image.ConcurrentTileImageScaler;
+import carcassonne.view.image.ImageLoadingUtil;
+import carcassonne.view.image.MultiResolutionTileImage;
+import carcassonne.view.util.SwingColors;
 
 /**
  * This is the Carcassonne paint shop! It paints meeple images and tile highlights! It is implemented as a utility class
@@ -46,7 +46,7 @@ public final class PaintShop {
      * @param originalTile is the original tile image without the emblem.
      * @return a copy of the image with an emblem.
      */
-    public static Image addEmblem(BufferedImage originalTile) {
+    public static BufferedImage addEmblem(BufferedImage originalTile) {
         BufferedImage copy = deepCopy(originalTile);
         int[] copyPixels = ((DataBufferInt) copy.getRaster().getDataBuffer()).getData();
         int[] emblemPixels = ((DataBufferInt) emblemImage.getRaster().getDataBuffer()).getData();
@@ -58,7 +58,28 @@ public final class PaintShop {
                 copyPixels[index] = blend(copyPixels[index], emblemPixels[emblemOffset + x], false);
             }
         }
-        return copy;
+        return ImageLoadingUtil.makeCompatible(copy); // images with direct pixel access never stay on the graphics card!
+    }
+
+    /**
+     * Returns the scaled image of a tile. The image depends on the rotation of the tile.
+     * @param tile is the tile to depict.
+     * @param edgeLength specifies the edge length of the image in pixels.
+     * @return the image depicting the tile.
+     */
+    public static ImageIcon getTileIcon(Tile tile, int edgeLength) {
+        return getTileIcon(tile, edgeLength, false);
+    }
+
+    /**
+     * Returns the scaled image of a tile with HiDPI support. The image depends on the rotation of the tile.
+     * @param tile is the tile to depict.
+     * @param edgeLength specifies the edge length of the image in pixels.
+     * @param fastScaling specifies whether a fast scaling algorithm should be used.
+     * @return the image depicting the tile.
+     */
+    public static ImageIcon getTileIcon(Tile tile, int edgeLength, boolean fastScaling) {
+        return new ImageIcon(ConcurrentTileImageScaler.getScaledMultiResolutionImage(tile, edgeLength, fastScaling));
     }
 
     /**
@@ -74,22 +95,36 @@ public final class PaintShop {
      * @param size is the edge length in pixels of the image.
      * @return the highlighted tile.
      */
-    public static ImageIcon getColoredHighlight(Player player, int size, boolean fastScaling) {
-        return createPlayerColoredIcon(highlightBaseImage, player, size, fastScaling);
+    public static ImageIcon getColoredHighlight(Player player, int size) {
+        return getScaledIcon(colorMaskBased(highlightBaseImage, highlightImage, SwingColors.of(player.getColor())), size, false);
     }
 
     /**
-     * Returns a colored tile image icon.
+     * Returns a colored tile image in its original resolution. Coloring is slow, so the image should be kept while zooming.
      * @param tile is the tile to be colored.
      * @param player is the player whose color is used.
-     * @param size is the desired tile size.
-     * @param fastScaling determines the rendering quality.
-     * @return the colored tile image wrapped in an image icon.
+     * @return the colored tile image.
      */
-    public static ImageIcon getColoredTile(Tile tile, Player player, int size, boolean fastScaling) {
-        Image baseImage = ConcurrentTileImageScaler.getScaledImage(tile, GameSettings.TILE_RESOLUTION, fastScaling);
-        BufferedImage bufferedBaseImage = bufferedImageOf(baseImage);
-        return createPlayerColoredIcon(bufferedBaseImage, player, size, fastScaling);
+    public static BufferedImage getColoredTile(Tile tile, Player player) {
+        BufferedImage baseImage = ConcurrentTileImageScaler.getOriginalImage(tile);
+        // copy again, as images with direct pixel access never stay on the graphics card!
+        return ImageLoadingUtil.makeCompatible(colorMaskBased(baseImage, highlightImage, SwingColors.of(player.getColor())));
+    }
+
+    /**
+     * Returns an image icon that scales a colored image when it is painted. With fast scaling, the graphics card scales it.
+     * @param coloredImage is the colored image in its original resolution.
+     * @param size is the edge length in pixels of the icon.
+     * @param fastScaling determines the rendering quality.
+     * @return the image icon.
+     */
+    public static ImageIcon getScaledIcon(BufferedImage coloredImage, int size, boolean fastScaling) {
+        if (fastScaling) {
+            return new ImageIcon(new MultiResolutionTileImage(size, _ -> coloredImage));
+        }
+        Map<Integer, Image> scaledImages = new ConcurrentHashMap<>(); // avoids scaling again for every painting!
+        return new ImageIcon(new MultiResolutionTileImage(size, variantSize -> scaledImages.computeIfAbsent(variantSize,
+                it -> ImageLoadingUtil.makeCompatible(coloredImage.getScaledInstance(it, it, Image.SCALE_SMOOTH), coloredImage.getTransparency()))));
     }
 
     /**
@@ -119,7 +154,7 @@ public final class PaintShop {
      * @return the colored meeple.
      */
     public static ImageIcon getColoredMeeple(TerrainType meepleType, Player player, int size) {
-        return getColoredMeeple(meepleType, player.getColor(), size);
+        return getColoredMeeple(meepleType, SwingColors.of(player.getColor()), size);
     }
 
     /**
@@ -192,23 +227,6 @@ public final class PaintShop {
         return (resultAlpha << 24) | (resultRed << 16) | (resultGreen << 8) | resultBlue;
     }
 
-    /**
-     * Converts a given Image into a BufferedImage. This can be costly and should only be done when really required.
-     * @param image is the {@link Image} to be converted.
-     * @return a {@link BufferedImage}, either the cast original image or a copy.
-     */
-    private static BufferedImage bufferedImageOf(Image image) {
-        if (image instanceof BufferedImage alreadyBuffered) {
-            return alreadyBuffered;
-        }
-        BufferedImage bufferedImage = ImageLoadingUtil
-                .makeCompatible(new BufferedImage(image.getWidth(null), image.getHeight(null), BufferedImage.TYPE_INT_ARGB));
-        Graphics2D graphics = bufferedImage.createGraphics();
-        graphics.drawImage(image, 0, 0, null);
-        graphics.dispose();
-        return bufferedImage;
-    }
-
     // prepares the base images and templates
     private static Map<TerrainType, BufferedImage> buildImageMap(boolean isTemplate) {
         Map<TerrainType, BufferedImage> map = new EnumMap<>(TerrainType.class);
@@ -217,14 +235,6 @@ public final class PaintShop {
             map.put(terrainType, ensureIntArgb(meepleImage));
         }
         return map;
-    }
-
-    private static ImageIcon createPlayerColoredIcon(BufferedImage baseImage, Player player, int size, boolean fastScaling) {
-        BufferedImage coloredImage = colorMaskBased(baseImage, highlightImage, player.getColor());
-        Image smallImage = scaleDown(coloredImage, size, fastScaling, coloredImage.getTransparency());
-        int largeSize = Math.min(size * HIGH_DPI_FACTOR, GameSettings.TILE_RESOLUTION);
-        Image largeImage = scaleDown(coloredImage, largeSize, fastScaling, coloredImage.getTransparency());
-        return new ImageIcon(new BaseMultiResolutionImage(smallImage, largeImage));
     }
 
     private static BufferedImage colorMaskBased(BufferedImage imageToColor, BufferedImage maskImage, Color targetColor) {
@@ -257,20 +267,12 @@ public final class PaintShop {
         }
     }
 
-    // copies an image to avoid side effects.
+    // copies an image by drawing it, as direct pixel access would keep the original off the graphics card.
     private static BufferedImage deepCopy(BufferedImage image) {
-        int width = image.getWidth();
-        int height = image.getHeight();
-        BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        if (image.getType() == BufferedImage.TYPE_INT_ARGB) {
-            int[] src = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
-            int[] dst = ((DataBufferInt) copy.getRaster().getDataBuffer()).getData();
-            System.arraycopy(src, 0, dst, 0, src.length);
-        } else {
-            Graphics2D graphics = copy.createGraphics();
-            graphics.drawImage(image, 0, 0, null);
-            graphics.dispose();
-        }
+        BufferedImage copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = copy.createGraphics();
+        graphics.drawImage(image, 0, 0, null);
+        graphics.dispose();
         return copy;
     }
 
@@ -279,11 +281,7 @@ public final class PaintShop {
         if (image.getType() == BufferedImage.TYPE_INT_ARGB) {
             return image;
         }
-        BufferedImage converted = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = converted.createGraphics();
-        graphics.drawImage(image, 0, 0, null);
-        graphics.dispose();
-        return converted;
+        return deepCopy(image);
     }
 
     // Colors a meeple with RGB color.
@@ -303,13 +301,5 @@ public final class PaintShop {
             }
         }
         return image.getScaledInstance(size, size, Image.SCALE_SMOOTH);
-    }
-
-    private static Image scaleDown(Image image, int size, boolean fastScaling, int transparency) {
-        return ImageLoadingUtil.makeCompatible(scaleDown(image, size, fastScaling), transparency);
-    }
-
-    private static Image scaleDown(Image image, int size, boolean fastScaling) {
-        return FastImageScaler.scale(image, size, fastScaling);
     }
 }
