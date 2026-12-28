@@ -194,6 +194,8 @@ public class GridPattern {
             int stake = splitScore ? divideScore(getPatternScore(), dominantPlayers) : getPatternScore();
             for (Player player : dominantPlayers) { // dominant players split the pot
                 player.addPoints(stake, patternType);
+                player.recordScore(stake, patternType, containedSpots.stream()
+                        .map(spot -> new Player.ScoreSpot(spot.getX(), spot.getY())).toList());
             }
             disbursed = true;
         }

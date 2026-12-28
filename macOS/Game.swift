@@ -10,6 +10,12 @@ struct Player: Decodable, Identifiable {
     struct TerrainScores: Decodable {
         let castle, road, monastery, fields: Int
     }
+    struct ScoreEvent: Decodable {
+        let id, points: Int
+        let terrain: Terrain
+        let spots: [Spot]
+    }
+    let scoreEvents: [ScoreEvent]?
     let terrainScores: TerrainScores
     let number, score, freeMeeples: Int
     let name: String
@@ -83,6 +89,7 @@ struct Game: Decodable {
 @MainActor
 final class Session: ObservableObject {
     @Published var game: Game?
+    @Published var scoreQueue: [ScoreNotice] = []
     @Published var busy = false
     @Published var message: String?
     private var engine: Process?
@@ -94,6 +101,7 @@ final class Session: ObservableObject {
         if engine?.isRunning == true { engine?.terminate() }
         engine = nil
         game = nil
+        scoreQueue = []
         busy = false
     }
 
@@ -117,7 +125,16 @@ final class Session: ObservableObject {
                 guard engine === process else { return }
                 if line == "ready" { busy = false }
                 else if line.hasPrefix("\"") { message = try decoder.decode(String.self, from: Data(line.utf8)) }
-                else { game = try decoder.decode(Game.self, from: Data(line.utf8)) }
+                else {
+                    let next = try decoder.decode(Game.self, from: Data(line.utf8))
+                    for player in next.players {
+                        let previous = game?.players.first { $0.id == player.id }?.scoreEvents?.count ?? 0
+                        for event in (player.scoreEvents ?? []).dropFirst(previous) {
+                            scoreQueue.append(ScoreNotice(player: player, event: event))
+                        }
+                    }
+                    game = next
+                }
             }
             if engine === process {
                 stop()
@@ -137,4 +154,10 @@ final class Session: ObservableObject {
         do { try input.write(contentsOf: Data((command + "\n").utf8)) }
         catch { stop(); message = error.localizedDescription }
     }
+}
+
+struct ScoreNotice: Identifiable {
+    let id = UUID()
+    let player: Player
+    let event: Player.ScoreEvent
 }

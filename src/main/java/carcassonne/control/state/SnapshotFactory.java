@@ -89,7 +89,7 @@ final class SnapshotFactory {
             players.add(new PlayerSnapshot(player.getNumber(), player.getName(), player.getColor(), player.getScore(), player.getFreeMeeples(),
                     player.isComputerControlled(), new PlayerSnapshot.TerrainScores(player.getTerrainScore(TerrainType.CASTLE),
                             player.getTerrainScore(TerrainType.ROAD), player.getTerrainScore(TerrainType.MONASTERY),
-                            player.getTerrainScore(TerrainType.FIELDS))));
+                            player.getTerrainScore(TerrainType.FIELDS)), player.getScoreEvents()));
         }
         return players;
     }

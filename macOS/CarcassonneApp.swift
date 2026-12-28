@@ -35,7 +35,10 @@ struct CarcassonneApp: App {
             }
             .onDisappear { session.stop() }
             .onChange(of: session.game?.over) { _, over in
-                showStatistics = over == true
+                showStatistics = over == true && session.scoreQueue.isEmpty
+            }
+            .onChange(of: session.scoreQueue.isEmpty) { _, empty in
+                if empty && session.game?.over == true { showStatistics = true }
             }
             .sheet(isPresented: $showStatistics) {
                 if let game = session.game {

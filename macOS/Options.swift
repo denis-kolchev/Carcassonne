@@ -89,6 +89,7 @@ struct RolePicker: View {
 
 struct GameSettingsView: View {
     @AppStorage(TileSkin.key) private var skin = TileSkin.icons
+    @AppStorage("roundedTileCorners") private var roundedCorners = true
     @Binding var options: Options
     @State private var reset = false
     private let palette = ["BLUE":"Синий", "RED":"Красный", "GREEN":"Зелёный", "ORANGE":"Оранжевый",
@@ -101,7 +102,12 @@ struct GameSettingsView: View {
                 players.tabItem { Label("Игроки", systemImage: "person.2") }
                 rules.tabItem { Label("Правила", systemImage: "book") }
                 board.tabItem { Label("Поле и боты", systemImage: "square.grid.3x3") }
-                SkinPicker(selection: $skin).tabItem { Label("Стиль", systemImage: "paintpalette") }
+                VStack(spacing: 16) {
+                    SkinPicker(selection: $skin)
+                    Toggle("Скруглять свободные углы тайлов", isOn: $roundedCorners)
+                    Text("Плавные углы в стиле окон macOS. Стыки тайлов остаются прямыми.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.tabItem { Label("Стиль", systemImage: "paintpalette") }
                 DeckSettings(options: $options).tabItem { Label("Колода", systemImage: "square.stack") }
             }
             HStack {
@@ -109,7 +115,7 @@ struct GameSettingsView: View {
                 Spacer()
                 Button("Сбросить всё…") { reset = true }
                     .confirmationDialog("Вернуть исходные настройки?", isPresented: $reset) {
-                        Button("Сбросить", role: .destructive) { options = Options(); skin = .classic }
+                        Button("Сбросить", role: .destructive) { options = Options(); skin = .classic; roundedCorners = true }
                     }
             }
         }.padding().frame(width: 620, height: 500)

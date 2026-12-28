@@ -20,6 +20,16 @@ public class Player {
     private int freeMeeples;
     private final int number;
     private int overallScore;
+    public record ScoreSpot(int x, int y) {}
+    public record ScoreEvent(int id, int points, TerrainType terrain, List<ScoreSpot> spots) {}
+    private final List<ScoreEvent> scoreEvents = new ArrayList<>();
+
+    public List<ScoreEvent> getScoreEvents() { return List.copyOf(scoreEvents); }
+
+    public void recordScore(int points, TerrainType terrain, List<ScoreSpot> spots) {
+        if (points > 0) scoreEvents.add(new ScoreEvent(scoreEvents.size(), points, terrain, List.copyOf(spots)));
+    }
+
     private Map<TerrainType, Integer> terrainSpecificScores;
     private final GameSettings settings;
     private final List<Tile> handOfTiles;

@@ -2,6 +2,25 @@ import XCTest
 @testable import Carcassonne
 
 final class SessionTests: XCTestCase {
+    func testExposedCorners() {
+        let center = TilePosition(x: 2, y: 2)
+        let isolated = TileCorners(position: center, occupied: [center])
+        XCTAssertTrue(isolated.topLeft && isolated.topRight && isolated.bottomLeft && isolated.bottomRight)
+        let joined = TileCorners(position: center, occupied: [center, TilePosition(x: 3, y: 2)])
+        XCTAssertTrue(joined.topLeft && joined.bottomLeft)
+        XCTAssertFalse(joined.topRight || joined.bottomRight)
+        let surrounded = TileCorners(position: center, occupied: [center, TilePosition(x: 2, y: 1), TilePosition(x: 2, y: 3)])
+        XCTAssertFalse(surrounded.topLeft || surrounded.topRight || surrounded.bottomLeft || surrounded.bottomRight)
+    }
+
+    func testScoreEventDecoding() throws {
+        let json = #"{"id":0,"points":6,"terrain":"FIELDS","spots":[{"x":1,"y":2},{"x":2,"y":2}]}"#
+        let event = try JSONDecoder().decode(Player.ScoreEvent.self, from: Data(json.utf8))
+        XCTAssertEqual(event.points, 6)
+        XCTAssertEqual(event.terrain, .fields)
+        XCTAssertEqual(event.spots.count, 2)
+    }
+
     func testBoardFit() {
         let bounds = CGRect(x: 8.5, y: 3.5, width: 10, height: 5)
         let narrow = BoardFit(bounds: bounds, frame: CGSize(width: 512, height: 900))
@@ -23,6 +42,31 @@ final class SessionTests: XCTestCase {
         for terrain in Terrain.allCases {
             XCTAssertNotNil(terrain.icon, terrain.rawValue)
         }
+    }
+
+    @MainActor
+    func testScoringEventsMatchTotals() async throws {
+        let session = Session()
+        var options = Options()
+        options.roles = Array(repeating: "EASY", count: 5)
+        options.delay = 0
+        let task = Task { await session.start(options: options) }
+        defer { session.stop(); task.cancel() }
+        for _ in 0..<2000 {
+            if session.game?.over == true { break }
+            if let message = session.message { XCTFail(message); return }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let game = try XCTUnwrap(session.game)
+        XCTAssertTrue(game.over)
+        XCTAssertGreaterThan(game.players.reduce(0) { $0 + $1.score }, 0)
+        for player in game.players {
+            let events = try XCTUnwrap(player.scoreEvents)
+            XCTAssertEqual(events.reduce(0) { $0 + $1.points }, player.score)
+            XCTAssertEqual(Set(events.map(\.id)).count, events.count)
+            XCTAssertTrue(events.allSatisfy { !$0.spots.isEmpty })
+        }
+        XCTAssertEqual(session.scoreQueue.count, game.players.reduce(0) { $0 + ($1.scoreEvents?.count ?? 0) })
     }
 
     @MainActor

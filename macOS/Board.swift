@@ -16,6 +16,9 @@ struct BoardFit {
 }
 
 struct Board: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("roundedTileCorners") private var roundedCorners = true
+    @State private var scoreVisible = false
     @AppStorage(TileSkin.key) private var skin = TileSkin.icons
     let game: Game
     @ObservedObject var session: Session
@@ -45,31 +48,12 @@ struct Board: View {
             }
             ZStack {
                 Color(red: 0.06, green: 0.19, blue: 0.17)
-                ForEach(game.tiles.indices, id: \.self) { index in
-                    let tile = game.tiles[index]
-                    tile.image(skin).resizable().frame(width: size, height: size)
+                let occupied = Set(game.tiles.map { TilePosition(x: $0.x!, y: $0.y!) })
+                ForEach(game.tiles, id: \.boardID) { tile in
+                    PlacedTileCard(tile: tile, skin: skin, size: size,
+                                   corners: TileCorners(position: tile.boardID, occupied: occupied),
+                                   rounded: roundedCorners)
                         .position(point(tile.x!, tile.y!))
-                }
-                if #available(macOS 26, *), skin == .glass {
-                    // Keep each custom shape in its tile's coordinate space.
-                    // A shared union ID stretches one shape over the group's bounds.
-                    GlassEffectContainer(spacing: 0) {
-                        ZStack {
-                            ForEach(game.tiles.indices, id: \.self) { index in
-                                let tile = game.tiles[index]
-                                GlassCity(tile: tile)
-                                    .frame(width: size, height: size)
-                                    .position(point(tile.x!, tile.y!))
-                            }
-                        }
-                    }.allowsHitTesting(false)
-                    // Keep emblems above the material so they stay sharp.
-                    ForEach(game.tiles.indices, id: \.self) { index in
-                        let tile = game.tiles[index]
-                        TileSymbols(tile: tile)
-                            .frame(width: size, height: size)
-                            .position(point(tile.x!, tile.y!))
-                    }
                 }
                 ForEach(game.tilePlacements, id: \.self) { spot in
                     Button { session.send("tile \(spot.x) \(spot.y)") } label: {
@@ -112,6 +96,23 @@ struct Board: View {
                         .position(point(spot.x, spot.y))
                 }
             }
+            .overlay {
+                if let notice = session.scoreQueue.first {
+                    scoreOverlay(notice, size: size, frame: geo.size, point: point)
+                        .allowsHitTesting(false)
+                }
+            }
+            .task(id: session.scoreQueue.first?.id) {
+                guard let id = session.scoreQueue.first?.id else { return }
+                scoreVisible = false
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { scoreVisible = true }
+                do {
+                    try await Task.sleep(for: .seconds(2.1))
+                    withAnimation(reduceMotion ? nil : .easeIn(duration: 0.3)) { scoreVisible = false }
+                    try await Task.sleep(for: .seconds(0.35))
+                    if session.scoreQueue.first?.id == id { session.scoreQueue.removeFirst() }
+                } catch { }
+            }
             .disabled(session.busy || game.over)
             .simultaneousGesture(DragGesture().updating($drag) { value, offset, _ in
                 if !automatic { offset = value.translation }
@@ -137,6 +138,34 @@ struct Board: View {
         }
     }
 
+    private func scoreOverlay(_ notice: ScoreNotice, size: CGFloat, frame: CGSize,
+                              point: @escaping (Int, Int) -> CGPoint) -> some View {
+        let spots = notice.event.spots
+        let source = spots.first.map { point($0.x, $0.y) } ?? .zero
+        let anchor = CGPoint(x: min(max(140, source.x), max(140, frame.width - 140)),
+                             y: min(max(90, source.y), max(90, frame.height - 70)))
+        return ZStack {
+            ForEach(spots, id: \.self) { spot in
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(notice.player.tint.opacity(0.25))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.9), lineWidth: 3))
+                    .frame(width: size - 4, height: size - 4)
+                    .position(point(spot.x, spot.y))
+            }
+            VStack(spacing: 3) {
+                Text("+\(notice.event.points)").font(.system(size: 28, weight: .bold, design: .rounded))
+                Text("\(notice.player.name) · \(notice.event.terrain.scoreTitle)").font(.callout.weight(.semibold))
+            }
+            .foregroundStyle(.white).padding(12)
+            .background(notice.player.tint.gradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(radius: 8)
+            .offset(y: reduceMotion ? 0 : (scoreVisible ? -22 : 0))
+            .position(anchor)
+        }
+        .opacity(scoreVisible ? 1 : 0)
+        .accessibilityElement(children: .combine)
+    }
+
     private var manualControls: some View {
         HStack {
             Button { pan = .zero; manualSize = 108 } label: { Image(systemName: "scope") }.help("В центр")
@@ -144,5 +173,70 @@ struct Board: View {
             Slider(value: $manualSize, in: 40...190).frame(width: 120)
             Image(systemName: "plus")
         }.padding(10).background(.regularMaterial, in: Capsule()).padding()
+    }
+}
+
+struct TilePosition: Hashable {
+    let x, y: Int
+}
+
+extension Tile {
+    var boardID: TilePosition { TilePosition(x: x ?? 0, y: y ?? 0) }
+}
+
+struct TileCorners {
+    let topLeft, topRight, bottomLeft, bottomRight: Bool
+
+    init(position: TilePosition, occupied: Set<TilePosition>) {
+        let north = occupied.contains(TilePosition(x: position.x, y: position.y - 1))
+        let south = occupied.contains(TilePosition(x: position.x, y: position.y + 1))
+        let west = occupied.contains(TilePosition(x: position.x - 1, y: position.y))
+        let east = occupied.contains(TilePosition(x: position.x + 1, y: position.y))
+        topLeft = !north && !west
+        topRight = !north && !east
+        bottomLeft = !south && !west
+        bottomRight = !south && !east
+    }
+
+    func shape(radius: CGFloat) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: topLeft ? radius : 0,
+                               bottomLeadingRadius: bottomLeft ? radius : 0,
+                               bottomTrailingRadius: bottomRight ? radius : 0,
+                               topTrailingRadius: topRight ? radius : 0, style: .continuous)
+    }
+}
+
+private struct PlacedTileCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+    let tile: Tile
+    let skin: TileSkin
+    let size: CGFloat
+    let corners: TileCorners
+    let rounded: Bool
+
+    var body: some View {
+        tile.card(skin)
+            .frame(width: size, height: size)
+            .clipShape(corners.shape(radius: rounded ? size * 0.15 : 0))
+            .scaleEffect(appeared || reduceMotion ? 1 : 0.75)
+            .opacity(appeared ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.78)) {
+                    appeared = true
+                }
+            }
+    }
+}
+
+extension Terrain {
+    var scoreTitle: String {
+        switch self {
+        case .castle: "Город"
+        case .road: "Дорога"
+        case .fields: "Поле"
+        case .monastery: "Монастырь"
+        case .other: "Объект"
+        }
     }
 }

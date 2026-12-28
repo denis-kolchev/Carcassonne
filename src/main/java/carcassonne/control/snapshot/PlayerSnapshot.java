@@ -13,7 +13,7 @@ import carcassonne.settings.PlayerColor;
  * @param computerControlled is true if the player is controlled by the AI.
  */
 public record PlayerSnapshot(int number, String name, PlayerColor color, int score, int freeMeeples, boolean computerControlled,
-        TerrainScores terrainScores) {
+        TerrainScores terrainScores, java.util.List<carcassonne.model.Player.ScoreEvent> scoreEvents) {
 
     public record TerrainScores(int castle, int road, int monastery, int fields) {}
 }
