@@ -113,7 +113,7 @@ struct Board: View {
                     if session.scoreQueue.first?.id == id { session.scoreQueue.removeFirst() }
                 } catch { }
             }
-            .disabled(session.busy || game.over)
+            .disabled(!session.canPlay)
             .simultaneousGesture(DragGesture().updating($drag) { value, offset, _ in
                 if !automatic { offset = value.translation }
             }.onEnded { value in

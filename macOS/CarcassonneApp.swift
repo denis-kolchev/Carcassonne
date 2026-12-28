@@ -24,8 +24,10 @@ struct CarcassonneApp: App {
                         Board(game: game, session: session)
                         sidebar(game).padding(20).frame(width: 300)
                     }
+                } else if let room = session.room {
+                    NetworkLobby(room: room, session: session)
                 } else {
-                    setup
+                    ScrollView { setup.padding(24).frame(maxWidth: .infinity) }
                 }
             }
             .frame(minWidth: 880, minHeight: 680)
@@ -59,7 +61,7 @@ struct CarcassonneApp: App {
                 Toggle("Автомасштаб", isOn: $automatic)
                 Divider()
                 Button("Завершить партию…") { confirm = true }
-                    .disabled(session.game?.over != false || session.busy)
+                    .disabled(!session.canEnd)
             }
         }
         Settings {
@@ -90,7 +92,8 @@ struct CarcassonneApp: App {
                     Task { await session.start(options: preferences.options) }
                 }.disabled(preferences.options.emptyDeck).keyboardShortcut(.defaultAction).controlSize(.large)
             }
-        }.frame(width: 350).disabled(session.busy)
+            NetworkSetup(session: session, options: preferences.options)
+        }.frame(width: 400).disabled(session.busy)
     }
 
     private func sidebar(_ game: Game) -> some View {
@@ -114,11 +117,16 @@ struct CarcassonneApp: App {
                 Label("Сводная таблица", systemImage: "tablecells")
             }
             Divider()
+            if let room = session.room { NetworkStatus(room: room) }
             if game.over {
                 Label(game.players.filter { game.winners.contains($0.number) }.map(\.name).joined(separator: ", "),
                       systemImage: "trophy.fill").font(.title2.bold())
             } else if session.busy {
                 ProgressView("Ход выполняется…")
+            } else if !session.canPlay {
+                Text("Ожидаем ход игрока").font(.title2.bold())
+                Text(game.players.first { $0.number == game.activePlayer }?.name ?? "")
+                    .foregroundStyle(.secondary)
             } else if game.phase == "PLACING_MEEPLE" {
                 Text("Поставьте мипла").font(.title2.bold())
                 Text("Выберите фигурку на тайле или пропустите этот шаг.")
@@ -152,7 +160,10 @@ struct CarcassonneApp: App {
                 if session.busy {
                     Button("Прервать без подсчёта очков", role: .destructive) { session.stop() }
                 } else {
-                    Button("Завершить партию…") { confirm = true }
+                    Button("Завершить партию…") { confirm = true }.disabled(!session.canEnd)
+                }
+                if session.room != nil {
+                    Button("Покинуть сетевую игру", role: .destructive) { session.stop() }
                 }
             }
         }

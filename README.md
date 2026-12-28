@@ -44,6 +44,44 @@ Drag the board to pan, use the slider to zoom and press the left or right
 arrow to rotate the selected tile. Hover over a highlighted square for a preview.
 Click to place the tile, then choose a meeple position or press Space to pass.
 
+### Network play (SwiftUI macOS client)
+
+The start screen now includes **Сетевая игра**. It supports 2–5 players,
+including bots, using a host-authoritative TCP connection like the networking
+architecture in City-Building-Card-Game. Only the host runs the Java engine;
+guests receive snapshots, including scoring events and the final score table.
+
+1. On the host, choose the player count. Player 1 is the host; set other seats
+   to **Человек** for remote guests or choose a bot difficulty. Choose the rules
+   and deck before opening the room.
+2. Enter your name and select **Создать комнату**. The default TCP port is
+   **47825**. Share an address displayed in the lobby and the port with guests.
+3. Guests enter their names, the host address and port, then select **Войти**.
+   Their local rule/deck settings do not affect the host's game.
+4. Once all human seats are occupied, the host selects **Начать партию**.
+   Each computer controls only its own player. Only the host can end the round
+   and trigger final scoring.
+
+Use the same LAN or a trusted VPN. Direct internet connections require a
+reachable host address and TCP port forwarding/firewall configuration; there
+is no public lobby, relay or automatic NAT traversal. This protocol is separate
+from City-Building-Card-Game and is currently implemented only in the SwiftUI
+client, not the Swing application. All players should use the same version.
+
+On connection loss, further human moves pause until the guest chooses
+**Подключиться снова**. Their seat and complete game state are restored using
+an in-memory reconnect token. Keep the guest app/room open to retain it.
+Leaving the room or quitting the app discards that token. If a guest cannot
+return, the host can finish the round with final scoring. There is no host
+migration or automatic bot replacement. A bot move already running may finish
+before the pause takes effect.
+
+`swift test --filter NetworkTests` includes a real TCP test with a host and two
+guests, command authorization, placement, reconnection and final scoring.
+The socket test is explicitly skipped when the execution sandbox denies
+listening with `EPERM`; run it locally in Xcode or a terminal with network access.
+Protocol framing and engine-backed command validation are tested separately.
+
 ### Download & Run
 Download the file for your system from the [latest release](https://github.com/tsaglam/Carcassonne/releases/latest). The installers bring their own Java runtime:
  - **macOS** (Apple Silicon): open the `.dmg` and drag Carcassonne onto Applications.[^macos]

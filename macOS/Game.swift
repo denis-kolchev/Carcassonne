@@ -92,10 +92,19 @@ final class Session: ObservableObject {
     @Published var scoreQueue: [ScoreNotice] = []
     @Published var busy = false
     @Published var message: String?
+    @Published var room: NetworkRoom?
+    var canPlay: Bool { !busy && game?.over == false && (room?.canPlay ?? true) }
+    var canEnd: Bool { game?.over == false && !busy && (room?.isHost ?? true) }
     private var engine: Process?
     private var input: FileHandle?
 
     func stop() {
+        room?.close()
+        room = nil
+        stopEngine()
+    }
+
+    private func stopEngine() {
         try? input?.close()
         input = nil
         if engine?.isRunning == true { engine?.terminate() }
@@ -105,8 +114,8 @@ final class Session: ObservableObject {
         busy = false
     }
 
-    func start(options: Options) async {
-        stop()
+    func start(options: Options, keepingRoom: Bool = false) async {
+        if keepingRoom { stopEngine() } else { stop() }
         busy = true
         let process = Process()
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -123,17 +132,14 @@ final class Session: ObservableObject {
             let decoder = JSONDecoder()
             for try await line in output.fileHandleForReading.bytes.lines {
                 guard engine === process else { return }
-                if line == "ready" { busy = false }
-                else if line.hasPrefix("\"") { message = try decoder.decode(String.self, from: Data(line.utf8)) }
-                else {
-                    let next = try decoder.decode(Game.self, from: Data(line.utf8))
-                    for player in next.players {
-                        let previous = game?.players.first { $0.id == player.id }?.scoreEvents?.count ?? 0
-                        for event in (player.scoreEvents ?? []).dropFirst(previous) {
-                            scoreQueue.append(ScoreNotice(player: player, event: event))
-                        }
-                    }
-                    game = next
+                if line == "ready" {
+                    busy = false
+                    room?.publish(busy: false)
+                } else if line.hasPrefix("\"") {
+                    message = try decoder.decode(String.self, from: Data(line.utf8))
+                } else {
+                    try applyState(line)
+                    room?.publish(line, busy: busy)
                 }
             }
             if engine === process {
@@ -148,9 +154,46 @@ final class Session: ObservableObject {
         }
     }
 
+    func host(options: Options, port: UInt16) {
+        stop()
+        let room = NetworkRoom(session: self, host: true, options: options)
+        self.room = room
+        do { try room.host(port: port) }
+        catch { stop(); message = error.localizedDescription }
+    }
+
+    func join(address: String, port: UInt16, name: String) {
+        stop()
+        let room = NetworkRoom(session: self, host: false)
+        self.room = room
+        room.join(address: address, port: port, name: name)
+    }
+
+    func applyState(_ line: String) throws {
+        let next = try JSONDecoder().decode(Game.self, from: Data(line.utf8))
+        for player in next.players {
+            let previous = game?.players.first { $0.id == player.id }?.scoreEvents?.count ?? 0
+            for event in (player.scoreEvents ?? []).dropFirst(previous) {
+                scoreQueue.append(ScoreNotice(player: player, event: event))
+            }
+        }
+        game = next
+    }
+
     func send(_ command: String) {
+        guard command == "abort" ? canEnd : canPlay else { return }
+        if let room, !room.isHost {
+            busy = true
+            room.sendCommand(command)
+        } else {
+            writeCommand(command)
+        }
+    }
+
+    func writeCommand(_ command: String) {
         guard !busy, let input else { return }
         busy = true
+        room?.publish(busy: true)
         do { try input.write(contentsOf: Data((command + "\n").utf8)) }
         catch { stop(); message = error.localizedDescription }
     }
