@@ -16,6 +16,7 @@ import carcassonne.model.Player;
 import carcassonne.model.Round;
 import carcassonne.model.grid.Grid;
 import carcassonne.model.grid.GridSpot;
+import carcassonne.model.terrain.TerrainType;
 import carcassonne.model.tile.Tile;
 import carcassonne.model.tile.TileStack;
 import carcassonne.settings.GameSettings;
@@ -86,7 +87,9 @@ final class SnapshotFactory {
         for (int i = 0; i < round.getPlayerCount(); i++) {
             Player player = round.getPlayer(i);
             players.add(new PlayerSnapshot(player.getNumber(), player.getName(), player.getColor(), player.getScore(), player.getFreeMeeples(),
-                    player.isComputerControlled()));
+                    player.isComputerControlled(), new PlayerSnapshot.TerrainScores(player.getTerrainScore(TerrainType.CASTLE),
+                            player.getTerrainScore(TerrainType.ROAD), player.getTerrainScore(TerrainType.MONASTERY),
+                            player.getTerrainScore(TerrainType.FIELDS))));
         }
         return players;
     }

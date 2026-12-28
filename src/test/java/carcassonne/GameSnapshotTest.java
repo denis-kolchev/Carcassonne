@@ -27,6 +27,8 @@ import carcassonne.model.Player;
 import carcassonne.model.grid.GridDirection;
 import carcassonne.model.grid.GridSpot;
 import carcassonne.model.terrain.RotationDirection;
+import carcassonne.model.terrain.TerrainType;
+import carcassonne.view.tertiary.GameStatisticsModel;
 import carcassonne.model.tile.Tile;
 import carcassonne.settings.GameSettings;
 import carcassonne.testutils.TestGame;
@@ -68,6 +70,32 @@ public class GameSnapshotTest extends CarcassonneTest {
         assertEquals(player.getHandOfTiles().stream().map(it -> new TileSnapshot(it.getType(), it.getRotation())).toList(), snapshot.handOfTiles());
         assertEquals(0, snapshot.selectedTile());
         assertTilePlacementsMatchGrid(snapshot);
+    }
+
+    @Test
+    @DisplayName("Score breakdown matches the original statistics table and remains immutable")
+    void testScoreBreakdown() {
+        game.newRound(2, GRID_SIZE, GRID_SIZE);
+        Player player = game.getRound().getPlayer(0);
+        player.addPoints(12, TerrainType.CASTLE);
+        player.addPoints(5, TerrainType.ROAD);
+        player.addPoints(9, TerrainType.MONASTERY);
+        player.addPoints(6, TerrainType.FIELDS);
+        game.state().rotateTile(RotationDirection.RIGHT);
+        GameSnapshot snapshot = game.getSnapshot();
+        var scores = snapshot.players().getFirst().terrainScores();
+        GameStatisticsModel original = new GameStatisticsModel(game.getRound());
+        assertEquals(original.getValueAt(0, 1), scores.castle());
+        assertEquals(original.getValueAt(0, 2), scores.road());
+        assertEquals(original.getValueAt(0, 3), scores.monastery());
+        assertEquals(original.getValueAt(0, 4), scores.fields());
+        assertEquals(original.getValueAt(0, 5), snapshot.players().getFirst().score());
+        assertEquals(0, snapshot.players().get(1).terrainScores().castle());
+        player.addPoints(3, TerrainType.FIELDS);
+        game.abort();
+        assertEquals(6, scores.fields());
+        assertEquals(9, game.getSnapshot().players().getFirst().terrainScores().fields());
+        assertEquals(35, game.getSnapshot().players().getFirst().score());
     }
 
     @Test

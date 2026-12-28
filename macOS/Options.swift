@@ -88,6 +88,7 @@ struct RolePicker: View {
 }
 
 struct GameSettingsView: View {
+    @AppStorage(TileSkin.key) private var skin = TileSkin.icons
     @Binding var options: Options
     @State private var reset = false
     private let palette = ["BLUE":"Синий", "RED":"Красный", "GREEN":"Зелёный", "ORANGE":"Оранжевый",
@@ -100,14 +101,15 @@ struct GameSettingsView: View {
                 players.tabItem { Label("Игроки", systemImage: "person.2") }
                 rules.tabItem { Label("Правила", systemImage: "book") }
                 board.tabItem { Label("Поле и боты", systemImage: "square.grid.3x3") }
+                SkinPicker(selection: $skin).tabItem { Label("Стиль", systemImage: "paintpalette") }
                 DeckSettings(options: $options).tabItem { Label("Колода", systemImage: "square.stack") }
             }
             HStack {
-                Text("Изменения сохраняются для следующей партии.").foregroundStyle(.secondary)
+                Text("Стиль меняется сразу. Остальные настройки — со следующей партии.").foregroundStyle(.secondary)
                 Spacer()
                 Button("Сбросить всё…") { reset = true }
                     .confirmationDialog("Вернуть исходные настройки?", isPresented: $reset) {
-                        Button("Сбросить", role: .destructive) { options = Options() }
+                        Button("Сбросить", role: .destructive) { options = Options(); skin = .classic }
                     }
             }
         }.padding().frame(width: 620, height: 500)

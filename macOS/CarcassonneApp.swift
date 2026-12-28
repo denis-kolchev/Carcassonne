@@ -2,9 +2,19 @@ import SwiftUI
 
 @main
 struct CarcassonneApp: App {
+    @AppStorage(TileSkin.key) private var skin = TileSkin.icons
     @StateObject private var session = Session()
     @StateObject private var preferences = Preferences()
     @State private var confirm = false
+    @State private var showStatistics = false
+
+    init() {
+        // Apply the new art direction once, then respect subsequent skin choices.
+        if !UserDefaults.standard.bool(forKey: "iconsStyleApplied") {
+            UserDefaults.standard.set(TileSkin.icons.rawValue, forKey: TileSkin.key)
+            UserDefaults.standard.set(true, forKey: "iconsStyleApplied")
+        }
+    }
 
     var body: some Scene {
         Window("Carcassonne", id: "game") {
@@ -24,6 +34,14 @@ struct CarcassonneApp: App {
                 NSApp.activate()
             }
             .onDisappear { session.stop() }
+            .onChange(of: session.game?.over) { _, over in
+                showStatistics = over == true
+            }
+            .sheet(isPresented: $showStatistics) {
+                if let game = session.game {
+                    ScoreSummary(game: game)
+                }
+            }
             .alert("Carcassonne", isPresented: Binding(get: { session.message != nil }, set: { _ in session.message = nil })) {
                 Button("OK") { session.message = nil }
             } message: { Text(session.message ?? "") }
@@ -89,6 +107,9 @@ struct CarcassonneApp: App {
                 }.padding(9).background(player.number == game.activePlayer && !game.over ? player.tint.opacity(0.17) : .clear,
                                          in: RoundedRectangle(cornerRadius: 9))
             }
+            Button { showStatistics = true } label: {
+                Label("Сводная таблица", systemImage: "tablecells")
+            }
             Divider()
             if game.over {
                 Label(game.players.filter { game.winners.contains($0.number) }.map(\.name).joined(separator: ", "),
@@ -104,7 +125,7 @@ struct CarcassonneApp: App {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 74))]) {
                     ForEach(game.handOfTiles.indices, id: \.self) { index in
                         Button { session.send("select \(index)") } label: {
-                            game.handOfTiles[index].image.resizable().aspectRatio(1, contentMode: .fit)
+                            game.handOfTiles[index].card(skin).aspectRatio(1, contentMode: .fit)
                                 .padding(4).overlay(RoundedRectangle(cornerRadius: 6)
                                     .stroke(index == game.selectedTile ? Color.accentColor : .clear, lineWidth: 3))
                         }.buttonStyle(.plain).accessibilityLabel("Тайл \(index + 1)")
@@ -132,5 +153,45 @@ struct CarcassonneApp: App {
                 }
             }
         }
+    }
+}
+
+
+private struct ScoreSummary: View {
+    let game: Game
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(game.over ? "Итоги партии" : "Текущий счёт").font(.title.bold())
+            if game.over {
+                Label(game.players.filter { game.winners.contains($0.number) }.map(\.name).joined(separator: ", "),
+                      systemImage: "trophy.fill")
+                    .font(.headline)
+            }
+            Table(game.players) {
+                TableColumn("Игрок") { player in
+                    HStack {
+                        Circle().fill(player.tint).frame(width: 10, height: 10)
+                        Text(player.name).lineLimit(1).help(player.name)
+                    }
+                }.width(min: 140, ideal: 180)
+                TableColumn("Города") { Text("\($0.terrainScores.castle)") }
+                TableColumn("Дороги") { Text("\($0.terrainScores.road)") }
+                TableColumn("Монастыри") { Text("\($0.terrainScores.monastery)") }
+                TableColumn("Поля") { Text("\($0.terrainScores.fields)") }
+                TableColumn("Всего") { Text("\($0.score)").bold() }
+            }
+            .monospacedDigit()
+            .frame(height: CGFloat(game.players.count * 32 + 40))
+            Text("Очки за каждый тип территории и общий счёт.")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Закрыть") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 760)
     }
 }

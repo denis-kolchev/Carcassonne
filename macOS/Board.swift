@@ -16,6 +16,7 @@ struct BoardFit {
 }
 
 struct Board: View {
+    @AppStorage(TileSkin.key) private var skin = TileSkin.icons
     let game: Game
     @ObservedObject var session: Session
     @AppStorage("automaticBoardFit") private var automatic = false
@@ -46,14 +47,35 @@ struct Board: View {
                 Color(red: 0.06, green: 0.19, blue: 0.17)
                 ForEach(game.tiles.indices, id: \.self) { index in
                     let tile = game.tiles[index]
-                    tile.image.resizable().frame(width: size, height: size)
+                    tile.image(skin).resizable().frame(width: size, height: size)
                         .position(point(tile.x!, tile.y!))
+                }
+                if #available(macOS 26, *), skin == .glass {
+                    // Keep each custom shape in its tile's coordinate space.
+                    // A shared union ID stretches one shape over the group's bounds.
+                    GlassEffectContainer(spacing: 0) {
+                        ZStack {
+                            ForEach(game.tiles.indices, id: \.self) { index in
+                                let tile = game.tiles[index]
+                                GlassCity(tile: tile)
+                                    .frame(width: size, height: size)
+                                    .position(point(tile.x!, tile.y!))
+                            }
+                        }
+                    }.allowsHitTesting(false)
+                    // Keep emblems above the material so they stay sharp.
+                    ForEach(game.tiles.indices, id: \.self) { index in
+                        let tile = game.tiles[index]
+                        TileSymbols(tile: tile)
+                            .frame(width: size, height: size)
+                            .position(point(tile.x!, tile.y!))
+                    }
                 }
                 ForEach(game.tilePlacements, id: \.self) { spot in
                     Button { session.send("tile \(spot.x) \(spot.y)") } label: {
                         ZStack {
                             if hover == spot, game.handOfTiles.indices.contains(game.selectedTile) {
-                                game.handOfTiles[game.selectedTile].image.resizable().opacity(0.8)
+                                game.handOfTiles[game.selectedTile].card(skin, at: spot).opacity(skin == .glass ? 1 : 0.8)
                             } else {
                                 RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.09))
                                 Image(systemName: "plus").font(.title2)

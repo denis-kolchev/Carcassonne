@@ -2,10 +2,15 @@ import SwiftUI
 
 let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 
-struct Player: Decodable {
+struct Player: Decodable, Identifiable {
+    var id: Int { number }
     struct RGB: Decodable {
         let red, green, blue: Double
     }
+    struct TerrainScores: Decodable {
+        let castle, road, monastery, fields: Int
+    }
+    let terrainScores: TerrainScores
     let number, score, freeMeeples: Int
     let name: String
     let color: RGB
@@ -16,8 +21,13 @@ struct Tile: Decodable {
     let type, rotation: String
     let x, y: Int?
 
-    var image: Image {
-        let index = ["UP", "TILTED_RIGHT", "UPSIDE_DOWN", "TILTED_LEFT"].firstIndex(of: rotation) ?? 0
+    static let rotations = ["UP", "TILTED_RIGHT", "UPSIDE_DOWN", "TILTED_LEFT"]
+
+    func image(_ skin: TileSkin, at spot: Spot? = nil) -> Image {
+        let index = Self.rotations.firstIndex(of: rotation) ?? 0
+        if let art = skin.artwork(type, turns: index, x: spot?.x ?? x ?? 0, y: spot?.y ?? y ?? 0) {
+            return Image(decorative: art, scale: 2)
+        }
         let base = project.appending(path: "src/main/resources/tiles/\(type)")
         for i in [index, index % 2, 0] {
             let path = base.path + "\(i).png"

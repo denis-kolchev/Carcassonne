@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DeckSettings: View {
+    @AppStorage(TileSkin.key) private var skin = TileSkin.icons
     @Binding var options: Options
     @State private var catalog: TileCatalog?
     @State private var failed = false
@@ -45,8 +46,8 @@ struct DeckSettings: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 14) {
                     ForEach(tiles.indices, id: \.self) { i in
                         VStack {
-                            Tile(type: tiles[i], rotation: "UP", x: nil, y: nil).image
-                                .resizable().frame(width: 76, height: 76).opacity(counts[i] == 0 ? 0.4 : 1)
+                            Tile(type: tiles[i], rotation: "UP", x: nil, y: nil).card(skin)
+                                .frame(width: 76, height: 76).opacity(counts[i] == 0 ? 0.4 : 1)
                             Stepper("\(counts[i])", value: Binding(get: { counts[i] }, set: { value in
                                 if options.quantities.isEmpty {
                                     options.quantities = Dictionary(uniqueKeysWithValues: zip(tiles, counts))

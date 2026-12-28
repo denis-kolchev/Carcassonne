@@ -51,6 +51,10 @@ final class SessionTests: XCTestCase {
             XCTFail("No response from the engine")
         }
         try await waitForTurn()
+        XCTAssertEqual(session.game?.players.first?.terrainScores.castle, 0)
+        XCTAssertEqual(session.game?.players.first?.terrainScores.road, 0)
+        XCTAssertEqual(session.game?.players.first?.terrainScores.monastery, 0)
+        XCTAssertEqual(session.game?.players.first?.terrainScores.fields, 0)
         XCTAssertEqual(session.game?.gridWidth, 31)
         XCTAssertEqual(session.game?.gridHeight, 19)
         XCTAssertEqual(session.game?.players.first?.name, "Аня = 1")
