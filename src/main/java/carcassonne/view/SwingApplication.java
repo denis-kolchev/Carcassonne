@@ -90,6 +90,10 @@ public final class SwingApplication {
         mainView.addKeyBindings(keyBindings);
         tileView.addKeyBindings(keyBindings);
         meepleView.addKeyBindings(keyBindings);
+        TouchpadGestureHandler gestures = new TouchpadGestureHandler(mainView, tileView);
+        gestures.listenTo(mainView.getRootPane());
+        gestures.listenTo(tileView.getRootPane());
+        gestures.listenTo(meepleView.getRootPane());
         settings.addListener(NotifiableView.onEventDispatchThread(mainView.getScoreboard()));
         settings.addListener(NotifiableView.onEventDispatchThread(mainView));
         settings.addListener(NotifiableView.onEventDispatchThread(meepleView));

@@ -8,7 +8,6 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.border.Border;
 
 import carcassonne.control.ControllerFacade;
@@ -33,13 +32,16 @@ public class TileView extends SecondaryView {
     private static final int BOTTOM_SPACE = 5;
     private static final int VERTICAL_SPACE = 10;
     private static final double SELECTION_FACTOR = 0.9;
+    private static final double QUARTER_TURN_IN_DEGREES = 90;
+    private static final double TILT_FACTOR = 0.4;
     private static final int SELECTION_BORDER_WIDTH = 3;
     private static final String TOOL_TIP = "Tile of type ";
     private final int selectionSize;
     private final int defaultSize;
-    private List<JLabel> tileLabels;
+    private List<TiltingLabel> tileLabels;
     private List<Tile> tiles;
     private int selectionIndex;
+    private int displayedRotation;
 
     /**
      * Simple constructor which uses the constructor of the <code>Smallview</code>.
@@ -69,6 +71,16 @@ public class TileView extends SecondaryView {
     }
 
     /**
+     * Tilts the selected tile while the fingers rotate on the touchpad.
+     * @param degrees is the angle of the fingers, positive for tilting to the left.
+     */
+    public void tilt(double degrees) {
+        if (isVisible() && selectionIndex >= 0 && selectionIndex < tiles.size()) {
+            tileLabels.get(selectionIndex).tilt(degrees * TILT_FACTOR);
+        }
+    }
+
+    /**
      * Requests to select the next tile above the current selected one.
      */
     public void selectAbove() {
@@ -95,6 +107,7 @@ public class TileView extends SecondaryView {
             selectionIndex = selectedIndex;
             setCurrentPlayer(currentPlayer);
             updatePreviewLabels();
+            displayedRotation = tiles.get(selectionIndex).getRotation().ordinal();
             showUI();
         }
     }
@@ -104,10 +117,16 @@ public class TileView extends SecondaryView {
      * @param selectedIndex is the index of the selected tile.
      */
     public void updateSelection(int selectedIndex) {
-        if (selectedIndex < tiles.size()) {
+        if (selectedIndex >= 0 && selectedIndex < tiles.size()) {
             int oldSelection = selectionIndex;
             selectionIndex = selectedIndex;
+            int rotation = tiles.get(selectedIndex).getRotation().ordinal();
+            int quarterTurns = Math.floorMod(rotation - displayedRotation + 2, 4) - 2;
             updateTileLabel(selectedIndex);
+            if (oldSelection == selectedIndex && quarterTurns != 0) {
+                tileLabels.get(selectedIndex).glideFrom(quarterTurns * QUARTER_TURN_IN_DEGREES);
+            }
+            displayedRotation = rotation;
             if (oldSelection != selectedIndex) {
                 updateTileLabel(oldSelection);
             }
@@ -163,7 +182,7 @@ public class TileView extends SecondaryView {
         tileLabels = new ArrayList<>();
         tiles = new ArrayList<>();
         for (int i = 0; i < GameSettings.MAXIMAL_TILES_ON_HAND; i++) {
-            JLabel label = new JLabel(defaultImage);
+            TiltingLabel label = new TiltingLabel(defaultImage);
             tileLabels.add(label);
             constraints.gridy++;
             final int index = i;
